@@ -1,0 +1,55 @@
+package com.svp.dao;
+
+import com.svp.model.Shift;
+import com.svp.model.SlotView;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class SlotDao {
+    private SlotDao() { }
+
+    /**
+     * All slots in vending-allowed zones for one shift, marked free or taken, with the AI demand level.
+     * zoneId may be null to list every zone. This feeds the "Find a Spot" page.
+     */
+    public static List<SlotView> listSlots(Connection c, Integer zoneId, Shift shift) throws SQLException {
+        StringBuilder sql = new StringBuilder(
+            "SELECT s.slot_id, s.zone_id, z.name, s.slot_no, "
+          + "  (SELECT COUNT(*) FROM permit p WHERE p.slot_id = s.slot_id AND p.shift = ? AND p.holds_slot = 1) AS held, "
+          + "  COALESCE(d.demand_level, 'UNKNOWN') AS demand_level "
+          + "FROM slot s JOIN zone z ON z.zone_id = s.zone_id "
+          + "LEFT JOIN slot_demand d ON d.slot_id = s.slot_id AND d.shift = ? "
+          + "WHERE z.vending_allowed = 1 ");
+        if (zoneId != null) sql.append("AND s.zone_id = ? ");
+        sql.append("ORDER BY z.name, s.slot_no");
+
+        List<SlotView> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            ps.setString(1, shift.name());
+            ps.setString(2, shift.name());
+            if (zoneId != null) ps.setInt(3, zoneId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(new SlotView(rs.getInt(1), rs.getInt(2), rs.getString(3), rs.getString(4),
+                                            shift, rs.getInt(5) > 0, rs.getString(6)));
+                }
+            }
+        }
+        return result;
+    }
+
+    public static int zoneIdOf(Connection c, int slotId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT zone_id FROM slot WHERE slot_id = ?")) {
+            ps.setInt(1, slotId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) throw new IllegalArgumentException("Unknown slot id " + slotId);
+                return rs.getInt(1);
+            }
+        }
+    }
+}

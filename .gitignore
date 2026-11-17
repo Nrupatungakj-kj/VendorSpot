@@ -1,0 +1,7 @@
+target/
+src/main/resources/db.properties
+.idea/
+.vscode/
+*.class
+*.iml
+.DS_Store

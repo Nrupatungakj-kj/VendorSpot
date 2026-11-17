@@ -1,0 +1,112 @@
+package com.svp.service;
+
+import com.svp.dao.ApplicationDao;
+import com.svp.dao.AuditDao;
+import com.svp.dao.DrawLogDao;
+import com.svp.dao.HoldResult;
+import com.svp.dao.PermitDao;
+import com.svp.dao.SlotDao;
+import com.svp.dao.WaitlistDao;
+import com.svp.dao.WindowDao;
+import com.svp.model.Choice;
+import com.svp.model.DrawApp;
+import com.svp.model.DrawResult;
+import com.svp.model.Window;
+import com.svp.util.Db;
+
+import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+import java.util.stream.Collectors;
+
+/**
+ * The allocation draw.
+ *
+ * 1. Existing (earlier registered) vendors form group 1, new applicants group 2.
+ * 2. Each group is shuffled using a saved random seed (so the draw can be replayed).
+ * 3. In that order, every vendor gets their best FREE choice (rank 1, then 2, then 3).
+ * 4. If all choices are taken the vendor goes on the waiting list.
+ * 5. Everything happens in ONE transaction: all of it succeeds, or none of it does.
+ */
+public final class DrawService {
+    private DrawService() { }
+
+    /** Runs the draw for a window. Pass a seed to replay a draw, or null for a fresh random one. */
+    public static DrawResult runDraw(int windowId, Integer adminId, Long seedOrNull) throws SQLException {
+        try (Connection c = Db.get()) {
+            c.setAutoCommit(false);
+            try {
+                Window window = WindowDao.get(c, windowId);
+                if (window == null) throw new IllegalArgumentException("No such window: " + windowId);
+                if ("DRAWN".equals(window.status())) throw new IllegalStateException("The draw for this window was already run.");
+
+                long seed = (seedOrNull != null) ? seedOrNull : new SecureRandom().nextLong();
+                List<DrawApp> all = ApplicationDao.findForDraw(c, windowId);
+
+                List<DrawApp> existing = new ArrayList<>();
+                List<DrawApp> newcomers = new ArrayList<>();
+                for (DrawApp a : all) (a.existingVendor() ? existing : newcomers).add(a);
+
+                Random random = new Random(seed);
+                Collections.shuffle(existing, random);
+                Collections.shuffle(newcomers, random);
+                List<DrawApp> order = new ArrayList<>(existing);
+                order.addAll(newcomers);
+
+                int position = 0, waitPosition = 0, selected = 0, waitlisted = 0, ineligible = 0;
+                for (DrawApp app : order) {
+                    position++;
+                    int rank = 0;
+                    boolean decided = false;
+                    for (Choice choice : app.choices()) {
+                        rank++;
+                        HoldResult r = PermitDao.holdSlot(c, app.vendorId(), choice.slotId(), choice.shift(),
+                                                          window.permitStart(), window.permitEnd(), app.appId());
+                        if (r == HoldResult.HELD) {
+                            String text = "Selected in the draw at position " + position + " with choice #" + rank + ".";
+                            ApplicationDao.setStatus(c, app.appId(), "SELECTED", "DRAWN_POSITION_" + position + "_CHOICE_" + rank, text);
+                            AuditDao.log(c, "APPLICATION", app.appId(), "SUBMITTED", "SELECTED", adminId, text);
+                            selected++;
+                            decided = true;
+                            break;
+                        }
+                        if (r == HoldResult.VENDOR_ALREADY_HOLDS) {
+                            String text = "Vendor already holds another permit.";
+                            ApplicationDao.setStatus(c, app.appId(), "INELIGIBLE", "ALREADY_HOLDS_PERMIT", text);
+                            AuditDao.log(c, "APPLICATION", app.appId(), "SUBMITTED", "INELIGIBLE", adminId, text);
+                            ineligible++;
+                            decided = true;
+                            break;
+                        }
+                        // SLOT_TAKEN -> try the next choice
+                    }
+                    if (!decided) {
+                        Choice first = app.choices().get(0);
+                        int zoneId = SlotDao.zoneIdOf(c, first.slotId());
+                        WaitlistDao.add(c, app.appId(), windowId, zoneId, first.shift(), ++waitPosition);
+                        String text = "All " + app.choices().size() + " choices were taken. Waiting list position " + waitPosition + ".";
+                        ApplicationDao.setStatus(c, app.appId(), "WAITLISTED", "ALL_CHOICES_TAKEN", text);
+                        AuditDao.log(c, "APPLICATION", app.appId(), "SUBMITTED", "WAITLISTED", adminId, text);
+                        waitlisted++;
+                    }
+                }
+
+                String orderCsv = order.stream().map(a -> String.valueOf(a.appId())).collect(Collectors.joining(","));
+                DrawLogDao.save(c, windowId, seed, orderCsv, adminId);
+                WindowDao.setStatus(c, windowId, "DRAWN");
+                AuditDao.log(c, "WINDOW", windowId, window.status(), "DRAWN", adminId, "Draw run with seed " + seed);
+                c.commit();
+
+                List<Long> ids = order.stream().map(DrawApp::appId).collect(Collectors.toList());
+                return new DrawResult(seed, selected, waitlisted, ineligible, ids);
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            }
+        }
+    }
+}

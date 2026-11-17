@@ -1,0 +1,65 @@
+package com.svp.service;
+
+import com.svp.dao.ApplicationDao;
+import com.svp.dao.AuditDao;
+import com.svp.dao.HoldResult;
+import com.svp.dao.PermitDao;
+import com.svp.dao.SlotDao;
+import com.svp.dao.WaitlistDao;
+import com.svp.dao.WindowDao;
+import com.svp.model.Shift;
+import com.svp.model.WaitRow;
+import com.svp.model.Window;
+import com.svp.util.Db;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.Optional;
+
+/** Moves the next person in line into a slot that has just become free. */
+public final class WaitlistService {
+    private WaitlistService() { }
+
+    /**
+     * Call this after a permit is CANCELLED, EXPIRED or REVOKED.
+     * Finds the first waiting vendor for the freed slot's zone + shift and reserves the slot for them.
+     * Returns the promoted application id, or empty if nobody was waiting.
+     */
+    public static Optional<Long> promoteForSlot(int slotId, Shift shift, Integer adminId) throws SQLException {
+        try (Connection c = Db.get()) {
+            c.setAutoCommit(false);
+            try {
+                int zoneId = SlotDao.zoneIdOf(c, slotId);
+                Optional<WaitRow> next;
+                while ((next = WaitlistDao.nextWaiting(c, zoneId, shift)).isPresent()) {
+                    WaitRow w = next.get();
+                    Window window = WindowDao.get(c, w.windowId());
+                    HoldResult r = PermitDao.holdSlot(c, w.vendorId(), slotId, shift,
+                                                      window.permitStart(), window.permitEnd(), w.appId());
+                    if (r == HoldResult.HELD) {
+                        WaitlistDao.setStatus(c, w.waitId(), "PROMOTED");
+                        String text = "Promoted from the waiting list into the freed slot.";
+                        ApplicationDao.setStatus(c, w.appId(), "SELECTED", "PROMOTED_FROM_WAITLIST", text);
+                        AuditDao.log(c, "APPLICATION", w.appId(), "WAITLISTED", "SELECTED", adminId, text);
+                        c.commit();
+                        return Optional.of(w.appId());
+                    }
+                    if (r == HoldResult.VENDOR_ALREADY_HOLDS) {
+                        // This person got a permit some other way. Remove them from the line and try the next one.
+                        WaitlistDao.setStatus(c, w.waitId(), "REMOVED");
+                        String text = "Removed from waiting list: vendor already holds another permit.";
+                        ApplicationDao.setStatus(c, w.appId(), "INELIGIBLE", "ALREADY_HOLDS_PERMIT", text);
+                        AuditDao.log(c, "APPLICATION", w.appId(), "WAITLISTED", "INELIGIBLE", adminId, text);
+                        continue;
+                    }
+                    break;   // SLOT_TAKEN: somebody else already filled it, nothing to promote
+                }
+                c.commit();
+                return Optional.empty();
+            } catch (SQLException | RuntimeException e) {
+                c.rollback();
+                throw e;
+            }
+        }
+    }
+}

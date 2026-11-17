@@ -1,0 +1,5 @@
+# Copy this file to  db.properties  (same folder) and put YOUR MySQL password.
+# db.properties is git-ignored so your password is never uploaded.
+db.url=jdbc:mysql://localhost:3306/svp?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata
+db.user=root
+db.password=Nrupaf@40401t
