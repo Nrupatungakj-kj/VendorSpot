@@ -1,45 +1,305 @@
-# AGENTS.md - standing instructions for the AI agent (read this before every task)
+# AGENTS.md — VendorSpot Project Instructions
 
-## Who I am
-I am a beginner student (3rd semester BTech CSE). Explain things in simple words. I must be able to explain
-every line you write in a viva, so keep the code short, readable and commented.
+## 1. Project identity
 
-## The project
-Street Vendor Spot Permit & Micro-Zone Allocation System (college PBL, course "Java and J2EE").
-Vendors rank up to 3 slot+shift choices. An admin runs a recorded random draw (existing vendors first).
-Losers go on a waiting list and are promoted automatically when a slot frees up. Every decision is saved
-with a reason in an audit log. An AI model (made by a teammate) later supplies "demand" levels per slot.
+**Project:** Street Vendor Spot Permit & Micro-Zone Allocation System (VendorSpot)
 
-I am "P1": I own the database, the DAO classes and the allocation logic (draw, waiting list, audit).
-Teammates P2 (vendor pages), P3 (admin pages, login) and P4 (AI, tests) call my methods - see docs/CONTRACT.md.
+**Purpose:** A Java-based system for managing street vendor applications, allocating vending slots, maintaining waitlists and managing permits.
 
-## Tech stack (do NOT change)
-- Java 17, Maven, plain JDBC (no Spring, no Hibernate, no Lombok), MySQL 8
-- Packages: com.svp.model, com.svp.dao, com.svp.service, com.svp.util, com.svp.demo
-- Later (not today): Servlets + JSP on Tomcat 10.1 (jakarta.servlet), written by teammates
+This is a college PBL project for Java and J2EE.
 
-## Hard rules
-1. The "one holder per slot + shift" rule lives in the DATABASE (UNIQUE keys on the `permit` table). Never replace it
-   with "check first, then insert" code and never remove or weaken those keys.
-2. Do NOT change sql/schema.sql unless I explicitly ask. If you think it needs a change, STOP and tell me why.
-3. Use PreparedStatement for every SQL statement. Never build SQL with string concatenation of user values.
-4. Draws and promotions run inside ONE transaction (setAutoCommit(false), commit, rollback on error).
-5. Audit rows are append-only: only INSERT into audit_log.
-6. Give each status change a short plain-English reason.
-7. Never print or commit passwords. Real settings live in src/main/resources/db.properties (git-ignored).
+The AI coding agent must understand the complete project before making significant changes.
 
-## How to work with me
-- Work on ONE task at a time from docs/TASKS.md. Before coding, write a short plan (3-6 bullet points) and wait for me.
-- After coding, run the check command from the task and show me the real output. Do not say "done" without running it.
-- Keep every method small. Add a comment above each block saying what it does and why.
-- If a command fails, show me the full error and explain it in simple words before fixing it.
-- When finished, tell me in 5 lines what each new/changed file does (I use this for my notes).
+## 2. Access and project visibility
 
-## Commands
-- Compile:           mvn -q compile
-- Concurrency test:  mvn -q compile exec:java -Dexec.mainClass=com.svp.demo.ConcurrencyDemo
-- Draw/waitlist test: mvn -q compile exec:java -Dexec.mainClass=com.svp.demo.DrawDemo
-- Reset database:    mysql -u root -p < sql/schema.sql   then   mysql -u root -p < sql/seed.sql
+The agent has permission to inspect and understand the entire project.
 
-## Definition of done (today)
-ConcurrencyDemo prints RESULT: PASS and DrawDemo prints RESULT: PASS.
+This includes:
+
+- All Java source files.
+- All model, DAO, service and utility classes.
+- All SQL schema, seed and migration files.
+- All test classes and test resources.
+- README and documentation files.
+- Existing reference implementations.
+- Maven configuration and dependencies.
+- Frontend and backend integration code.
+- AI integration code and related resources.
+- Existing project structure and Git history when useful.
+
+Do not artificially restrict inspection to one package or one teammate's files.
+
+The agent may read and explain any project file when it helps understand dependencies, diagnose problems or complete an approved task.
+
+**Important:** Full project visibility does not authorize exposing passwords, database credentials, private keys or other secrets.
+
+Never display, copy into documentation, commit or transmit actual credentials.
+
+## 3. Team responsibilities
+
+| Person | Responsibility |
+|---|---|
+| P1 | Database, models, DAOs, allocation algorithm, waitlist, permits and audit logging |
+| P2 | Vendor pages and application interface |
+| P3 | Admin pages, login and management |
+| P4 | AI implementation, integration and testing |
+
+These are ownership boundaries, not restrictions on project visibility.
+
+The agent may inspect or explain another teammate's code when necessary.
+
+Before changing another person's implementation, identify the affected owner and explain the impact.
+
+## 4. Technology stack
+
+The agreed project stack is:
+
+- Java 17
+- Maven
+- MySQL 8
+- JDBC
+- JSP and Servlets
+- Tomcat 10.1
+- Bootstrap 5
+- HikariCP
+- BCrypt
+- Python and scikit-learn for the AI component
+- Google Colab for AI development
+- JUnit for testing
+
+Do not introduce Spring Boot, Hibernate, Lombok, React, REST architecture or additional frameworks unless the team explicitly approves the change.
+
+Preserve the existing Maven structure and package organization.
+
+## 5. Architecture
+
+The backend follows a layered architecture.
+
+- `com.svp.model` — data models and records.
+- `com.svp.dao` — database access.
+- `com.svp.service` — business logic and transaction management.
+- `com.svp.util` — database and shared utilities.
+- `com.svp.demo` — demonstration programs.
+
+Inspect existing implementations before proposing new classes or methods.
+
+Avoid duplicate functionality and unnecessary abstractions.
+
+Keep the backend independent of frontend implementation details wherever possible.
+
+## 6. Database safety rules
+
+The project uses MySQL 8.
+
+There are two important databases:
+
+- `svp` — development/application database.
+- `svp_test` — integration-test database.
+
+The agent must distinguish them at all times.
+
+### Mandatory rules
+
+1. Never execute destructive SQL against `svp` without explicit approval.
+2. Never run `sql/schema.sql` casually. It drops and recreates tables.
+3. `sql/schema_test.sql` is destructive too, but targets `svp_test`.
+4. Never run a migration repeatedly if it has already been applied.
+5. Inspect SQL before executing it.
+6. Never change production schema or database constraints without explaining the reason and obtaining approval.
+7. Never assume that a test configuration points to the test database; verify it first.
+8. Never delete audit history as ordinary test cleanup.
+9. Never print or commit database passwords.
+
+Real database configuration files:
+
+- `src/main/resources/db.properties`
+- `src/test/resources/db.properties`
+
+These files must remain Git-ignored.
+
+Use `.example` configuration files for documentation and onboarding.
+
+## 7. Allocation algorithm
+
+The current implementation uses hybrid suitability scoring and seeded random tie-breaking.
+
+### Mandatory eligibility
+
+Applicants must pass eligibility and category-compatibility checks before entering the ranked allocation process.
+
+### Suitability score
+
+| Criterion | Points |
+|---|---:|
+| Category matches slot | 40 |
+| Preferred zone matches | 20 |
+| No schedule conflict | 15 |
+| Application order | 0–15 |
+| Verified vendor | 10 |
+| Maximum | 100 |
+
+Application-order points:
+
+`15 × (N - r) / (N - 1)`
+
+Where N is the number of eligible category-compatible applicants and r is the application's submission rank, starting at 1.
+
+If N = 1, award 15 points.
+
+### Allocation sequence
+
+1. Validate eligibility.
+2. Identify category-compatible choices.
+3. Calculate suitability scores.
+4. Rank applications by descending score.
+5. Randomize equal-score groups using the supplied seed.
+6. Attempt choices in the vendor's submitted preference order.
+7. Reserve the first available compatible slot.
+8. Add unsuccessful eligible applicants to the appropriate waitlist.
+
+Existing-vendor priority is not part of the current allocation algorithm.
+
+Do not reintroduce it based on outdated starter documentation or demo assertions.
+
+## 8. Database-enforced permit constraints
+
+The database enforces critical permit occupancy rules.
+
+The permit table uses generated occupancy information and unique constraints to prevent:
+
+- Multiple active/reserved holders for the same slot and shift.
+- A vendor from holding multiple active/reserved permits.
+
+Never replace these rules with a Java-only availability check.
+
+Permit reservation must use the database constraints as the final authority.
+
+## 9. Transaction requirements
+
+Multi-step operations must be transactional.
+
+Important examples:
+
+- Application submission.
+- Allocation draw.
+- Permit reservation.
+- Permit release.
+- Waitlist promotion.
+
+Use:
+
+- `setAutoCommit(false)`
+- `commit()`
+- `rollback()` on failure.
+
+When a service accepts an existing `Connection`, preserve that transaction rather than opening an unrelated connection.
+
+Permit release and waitlist promotion must succeed together or roll back together.
+
+## 10. Audit logging
+
+Audit records are append-only.
+
+Only insert audit records through normal application operations.
+
+Do not update or delete audit history as part of ordinary business operations or integration-test cleanup.
+
+Status changes should have meaningful reason codes and explanations.
+
+## 11. Coding rules
+
+1. Use `PreparedStatement` for SQL involving values.
+2. Never construct SQL using untrusted user input.
+3. Use try-with-resources for JDBC resources.
+4. Preserve database constraints.
+5. Keep methods readable and appropriately sized.
+6. Handle exceptions without silently swallowing failures.
+7. Validate inputs at service boundaries.
+8. Preserve existing method contracts unless changes are approved.
+9. Avoid unrelated refactoring.
+10. Do not create duplicate services, DAOs or models.
+
+## 12. Working procedure
+
+Before making code changes:
+
+1. Inspect the relevant files.
+2. Inspect related dependencies and callers.
+3. Explain the issue and proposed solution.
+4. Provide a short implementation plan.
+5. Wait for approval before substantial changes.
+
+After changes:
+
+1. Explain which files changed and why.
+2. Compile the project.
+3. Run relevant tests.
+4. Report actual test output.
+5. Identify any untested behaviour or remaining concerns.
+
+Never claim that something works without evidence.
+
+Do not modify unrelated files merely to improve formatting.
+
+## 13. Testing
+
+The integration tests use `svp_test`.
+
+The main verification command is:
+
+`mvn clean test`
+
+Latest recorded backend test result:
+
+- Tests run: 32
+- Failures: 0
+- Errors: 0
+- Skipped: 0
+- Build: SUCCESS
+
+This is a historical verified result. Run the tests again after relevant changes.
+
+Never point integration tests at `svp`.
+
+## 14. Git and repository rules
+
+- Inspect `git status` before making changes.
+- Never overwrite unrelated user changes.
+- Never stage secrets or local configuration.
+- Do not commit or push without the user's explicit approval.
+- Do not delete existing project files without explaining why.
+- Preserve the existing repository and branch structure.
+
+## 15. Project documentation
+
+Read and maintain:
+
+- `README.md`
+- `AGENTS.md`
+- `docs/TASKS.md`
+- `docs/CONTRACT.md`
+
+Documentation must reflect the actual implementation.
+
+Do not copy outdated starter-project assumptions into new documentation.
+
+## 16. Communication
+
+The user is a BTech CSE student and should be able to understand and explain the implementation.
+
+Use simple explanations.
+
+Explain important decisions, SQL operations, transactions and algorithms.
+
+When appropriate, explain code line by line.
+
+Do not overwhelm the user with unrelated improvements.
+
+Work step by step and distinguish between:
+
+- Required fixes.
+- Optional improvements.
+- Known limitations.
+- Untested assumptions.
+
+The objective is a correct, secure, maintainable and demonstrable college PBL project.

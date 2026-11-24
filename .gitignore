@@ -5,3 +5,4 @@ src/main/resources/db.properties
 *.class
 *.iml
 .DS_Store
+src/test/resources/db.properties

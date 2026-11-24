@@ -120,7 +120,9 @@ public class DrawDemo {
             check(PermitDao.countHolders(c, freedSlot, Shift.MORNING) == 0, "cancelling a permit frees the slot");
         }
         System.out.println("\n=== Waiting-list promotion for freed slot " + freedSlot + " ===");
-        Optional<Long> promoted = WaitlistService.promoteForSlot(freedSlot, Shift.MORNING, 1);
+       Optional<Long> promoted = WaitlistService.promoteForSlot(
+        windowId, freedSlot, Shift.MORNING, 1
+);
         check(promoted.isPresent(), "someone was promoted from the waiting list");
         try (Connection c = Db.get()) {
             check(PermitDao.countHolders(c, freedSlot, Shift.MORNING) == 1, "the freed slot has exactly one holder again");

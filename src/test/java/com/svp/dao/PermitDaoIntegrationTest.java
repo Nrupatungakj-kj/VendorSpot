@@ -1,6 +1,11 @@
 
 package com.svp.dao;
 
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import com.svp.model.Shift;
 import com.svp.util.Db;
 import org.junit.jupiter.api.Test;
@@ -133,4 +138,110 @@ class PermitDaoIntegrationTest {
             }
         }
     }
+    @Test
+void concurrentVendorsCannotReserveTheSameSlot() throws Exception {
+
+    String uniqueId = UUID.randomUUID().toString();
+
+    int vendorA = 0;
+    int vendorB = 0;
+
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+
+    try (Connection c = Db.get()) {
+
+        c.setAutoCommit(true);
+
+        try {
+            vendorA = createTestVendor(
+                c, "concurrent-a-" + uniqueId + "@integration.local");
+
+            vendorB = createTestVendor(
+                c, "concurrent-b-" + uniqueId + "@integration.local");
+
+            LocalDate start = LocalDate.now().plusDays(1);
+            LocalDate end = start.plusMonths(3);
+
+            CyclicBarrier barrier = new CyclicBarrier(2);
+
+            int finalVendorA = vendorA;
+            int finalVendorB = vendorB;
+
+            Future<HoldResult> resultA = executor.submit(() -> {
+                try (Connection connection = Db.get()) {
+                    barrier.await(10, TimeUnit.SECONDS);
+
+                    return PermitDao.holdSlot(
+                        connection,
+                        finalVendorA,
+                        1,
+                        Shift.MORNING,
+                        start,
+                        end,
+                        null
+                    );
+                }
+            });
+
+            Future<HoldResult> resultB = executor.submit(() -> {
+                try (Connection connection = Db.get()) {
+                    barrier.await(10, TimeUnit.SECONDS);
+
+                    return PermitDao.holdSlot(
+                        connection,
+                        finalVendorB,
+                        1,
+                        Shift.MORNING,
+                        start,
+                        end,
+                        null
+                    );
+                }
+            });
+
+            HoldResult outcomeA = resultA.get(15, TimeUnit.SECONDS);
+            HoldResult outcomeB = resultB.get(15, TimeUnit.SECONDS);
+
+            // Exactly one vendor must successfully reserve the slot.
+            int successfulReservations = 0;
+
+            if (outcomeA == HoldResult.HELD) {
+                successfulReservations++;
+            }
+
+            if (outcomeB == HoldResult.HELD) {
+                successfulReservations++;
+            }
+
+            assertEquals(1, successfulReservations);
+
+            // The other vendor must find the slot already taken.
+            assertTrue(
+                (outcomeA == HoldResult.HELD
+                    && outcomeB == HoldResult.SLOT_TAKEN)
+                ||
+                (outcomeB == HoldResult.HELD
+                    && outcomeA == HoldResult.SLOT_TAKEN)
+            );
+
+            // Database must contain exactly one holder.
+            assertEquals(
+                1,
+                PermitDao.countHolders(c, 1, Shift.MORNING)
+            );
+
+            System.out.println(
+                "Concurrent reservation test passed. "
+                + "Exactly one vendor obtained the slot."
+            );
+
+        } finally {
+            deleteTestVendor(c, vendorA);
+            deleteTestVendor(c, vendorB);
+        }
+
+    } finally {
+        executor.shutdownNow();
+    }
+}
 }

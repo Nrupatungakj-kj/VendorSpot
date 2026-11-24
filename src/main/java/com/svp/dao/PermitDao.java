@@ -3,6 +3,7 @@ package com.svp.dao;
 import com.svp.model.Shift;
 import com.svp.util.Db;
 
+import com.svp.model.Permit;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -67,9 +68,9 @@ public static HoldResult holdSlot(Connection c, int vendorId, int slotId, Shift 
 
         String message = e.getMessage();
 
-        if (message != null && message.contains("uq_vendor_shift_once")) {
-            return HoldResult.VENDOR_ALREADY_HOLDS;
-        }
+if (message != null && message.contains("uq_vendor_once")) {
+    return HoldResult.VENDOR_ALREADY_HOLDS;
+}
 
         return HoldResult.SLOT_TAKEN;
     }
@@ -142,4 +143,57 @@ public static boolean hasScheduleConflict(
             }
         }
     }
+
+
+
+/**
+ * Finds a permit and locks its row for the current transaction.
+ * Also retrieves the application and allocation window associated
+ * with the permit, if one exists.
+ */
+public static Optional<Permit> findByIdForUpdate(
+        Connection c, long permitId) throws SQLException {
+
+    String sql = """
+        SELECT p.permit_id, p.vendor_id, p.slot_id, p.shift,
+               p.start_date, p.end_date, p.status,
+               p.app_id, a.window_id
+        FROM permit p
+        LEFT JOIN application a ON a.app_id = p.app_id
+        WHERE p.permit_id = ?
+        FOR UPDATE
+        """;
+
+    try (PreparedStatement ps = c.prepareStatement(sql)) {
+        ps.setLong(1, permitId);
+
+        try (ResultSet rs = ps.executeQuery()) {
+            if (!rs.next()) {
+                return Optional.empty();
+            }
+
+            long appIdValue = rs.getLong("app_id");
+            Long appId = rs.wasNull() ? null : appIdValue;
+
+            int windowIdValue = rs.getInt("window_id");
+            Integer windowId = rs.wasNull() ? null : windowIdValue;
+
+            Permit permit = new Permit(
+                    rs.getLong("permit_id"),
+                    rs.getInt("vendor_id"),
+                    rs.getInt("slot_id"),
+                    Shift.valueOf(rs.getString("shift")),
+                    rs.getDate("start_date").toLocalDate(),
+                    rs.getDate("end_date").toLocalDate(),
+                    rs.getString("status"),
+                    appId,
+                    windowId
+            );
+
+            return Optional.of(permit);
+        }
+    }
+}
+
+
 }

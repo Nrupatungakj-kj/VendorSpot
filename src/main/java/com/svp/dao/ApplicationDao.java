@@ -199,4 +199,24 @@ public final class ApplicationDao {
             }
         }
     }
+    public static boolean hasApplication(
+        Connection c, int vendorId, int windowId)
+        throws SQLException {
+
+    String sql = """
+            SELECT 1
+            FROM application
+            WHERE vendor_id = ? AND window_id = ?
+            LIMIT 1
+            """;
+
+    try (PreparedStatement ps = c.prepareStatement(sql)) {
+        ps.setInt(1, vendorId);
+        ps.setInt(2, windowId);
+
+        try (ResultSet rs = ps.executeQuery()) {
+            return rs.next();
+        }
+    }
+}
 }

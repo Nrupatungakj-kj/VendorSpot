@@ -20,3 +20,13 @@ CREATE TABLE zone_allowed_category (
         REFERENCES zone(zone_id)
         ON DELETE CASCADE
 );
+-- 3. Insert permitted vendor categories for each zone.
+INSERT INTO zone_allowed_category (zone_id, category) VALUES
+(1, 'Fruits & vegetables'),
+(1, 'Flowers'),
+(1, 'Food & beverages'),
+(1, 'Clothing'),
+(2, 'Food & beverages'),
+(2, 'Fruits & vegetables'),
+(3, 'Flowers'),
+(3, 'Food & beverages');

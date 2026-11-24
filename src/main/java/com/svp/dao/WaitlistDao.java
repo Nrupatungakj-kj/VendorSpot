@@ -23,22 +23,50 @@ public final class WaitlistDao {
             ps.executeUpdate();
         }
     }
+/**
+ * Finds the first waiting vendor for a specific allocation window,
+ * zone and shift. Locks the selected row to prevent duplicate promotion.
+ */
+public static Optional<WaitRow> nextWaiting(
+        Connection c,
+        int windowId,
+        int zoneId,
+        Shift shift
+) throws SQLException {
 
-    /** The first vendor in line for this zone + shift. Locks the row (FOR UPDATE) so two promotions cannot pick the same person. */
-    public static Optional<WaitRow> nextWaiting(Connection c, int zoneId, Shift shift) throws SQLException {
-        String sql = "SELECT w.wait_id, w.app_id, a.vendor_id, w.window_id "
-                   + "FROM waitlist w JOIN application a ON a.app_id = w.app_id "
-                   + "WHERE w.zone_id = ? AND w.shift = ? AND w.status = 'WAITING' "
-                   + "ORDER BY w.position, w.wait_id LIMIT 1 FOR UPDATE";
-        try (PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setInt(1, zoneId);
-            ps.setString(2, shift.name());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return Optional.empty();
-                return Optional.of(new WaitRow(rs.getLong(1), rs.getLong(2), rs.getInt(3), rs.getInt(4)));
+    String sql = """
+        SELECT w.wait_id, w.app_id, a.vendor_id, w.window_id
+        FROM waitlist w
+        JOIN application a ON a.app_id = w.app_id
+        WHERE w.window_id = ?
+          AND w.zone_id = ?
+          AND w.shift = ?
+          AND w.status = 'WAITING'
+        ORDER BY w.position, w.wait_id
+        LIMIT 1
+        FOR UPDATE
+        """;
+
+    try (PreparedStatement ps = c.prepareStatement(sql)) {
+        ps.setInt(1, windowId);
+        ps.setInt(2, zoneId);
+        ps.setString(3, shift.name());
+
+        try (ResultSet rs = ps.executeQuery()) {
+            if (!rs.next()) {
+                return Optional.empty();
             }
+
+            return Optional.of(new WaitRow(
+                    rs.getLong("wait_id"),
+                    rs.getLong("app_id"),
+                    rs.getInt("vendor_id"),
+                    rs.getInt("window_id")
+            ));
         }
     }
+}
+
 
     public static void setStatus(Connection c, long waitId, String status) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("UPDATE waitlist SET status = ? WHERE wait_id = ?")) {
