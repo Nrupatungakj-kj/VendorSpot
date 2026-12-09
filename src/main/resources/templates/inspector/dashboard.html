@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Inspector Verification & Violations')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1>Field Inspector Verification Portal</h1>
+            <p class="page-subtitle">Search any vendor by permit number, verify validity &amp; microzone match, download PDF certificates, and record violations.</p>
+        </div>
+        <a th:href="@{/assisted/register(reset=true)}" class="btn btn-accent">Assisted Vendor Registration</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+        <h2 class="card-title">Search Vendor by Permit Number</h2>
+        <form th:action="@{/inspector/dashboard}" method="get" class="form-grid">
+            <div class="form-group">
+                <label for="permitNumber">Permit Number *</label>
+                <input id="permitNumber" name="permitNumber" type="text" th:value="${searchedPermitNumber}"
+                       class="form-control" required placeholder="e.g. SVP-2026-100001"/>
+            </div>
+            <div class="form-group">
+                <label for="zoneId">Current Inspection Microzone</label>
+                <select id="zoneId" name="zoneId" class="form-control">
+                    <option value="">-- Optional: Verify Zone Match --</option>
+                    <option th:each="z : ${zones}"
+                            th:value="${z.id}"
+                            th:selected="${selectedZoneId != null && selectedZoneId == z.id}"
+                            th:text="${z.code + ' - ' + z.name}"></option>
+                </select>
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end;">
+                <button type="submit" class="btn btn-primary" style="width:100%;">Verify Permit &amp; Zone</button>
+            </div>
+        </form>
+    </section>
+
+    <section th:if="${lookupResult != null}" class="card">
+        <h2 class="card-title">Verification Result</h2>
+
+        <div class="alert"
+             th:classappend="${!lookupResult.found || !lookupResult.validPermit} ? 'alert-error' : (${lookupResult.inspectedZone != null && !lookupResult.zoneMatches} ? 'alert-warning' : 'alert-success')"
+             th:text="${lookupResult.summaryMessage}">
+            Result
+        </div>
+
+        <div th:if="${lookupResult.found}" style="display:flex; flex-wrap:wrap; gap:1.5rem; align-items:flex-start;">
+            <img th:if="${lookupResult.permit.vendor.hasPhoto()}"
+                 th:src="@{'/verify/' + ${lookupResult.permit.vendor.vendorCode} + '/photo'}"
+                 alt="Vendor Photo" class="vendor-photo-lg"/>
+            <div style="flex:1; min-width:240px;">
+                <p><strong>Permit Number:</strong> <code th:text="${lookupResult.permit.permitNumber}">SVP</code></p>
+                <p><strong>Vendor Name &amp; ID:</strong>
+                    <span th:text="${lookupResult.permit.vendor.user.name}">Vendor</span>
+                    (<code th:text="${lookupResult.permit.vendor.vendorCode}">VND</code>)
+                </p>
+                <p><strong>Mobile &amp; Verification:</strong>
+                    <span th:text="${lookupResult.permit.vendor.user.phone}">Phone</span> &bull;
+                    <span class="badge badge-info" th:text="${lookupResult.permit.vendor.verificationStatus.displayName}">Verified</span>
+                </p>
+                <p><strong>Category:</strong> <span th:text="${lookupResult.permit.vendor.category.emoji + ' ' + lookupResult.permit.vendor.category.displayName}">Cat</span></p>
+            </div>
+            <div style="flex:1; min-width:240px;">
+                <p><strong>Allotted Microzone:</strong>
+                    <span th:text="${lookupResult.permit.microzone.code + ' — ' + lookupResult.permit.microzone.name}">Zone</span>
+                </p>
+                <p><strong>Allotted Spot:</strong>
+                    <span class="badge badge-info" th:text="${lookupResult.permit.spotNumber}">Spot</span>
+                </p>
+                <p><strong>Validity Period:</strong>
+                    <span th:text="${lookupResult.permit.issueDate} + ' to ' + ${lookupResult.permit.expiryDate}">Dates</span>
+                    <span class="badge"
+                          th:classappend="${lookupResult.validPermit} ? 'badge-success' : 'badge-danger'"
+                          th:text="${lookupResult.validPermit} ? 'VALID' : ${lookupResult.permit.status.displayName}">Status</span>
+                </p>
+                <div class="inline-form mt-2">
+                    <a th:if="${lookupResult.validPermit}"
+                       th:href="@{'/permits/certificate/' + ${lookupResult.permit.vendor.vendorCode}}"
+                       class="btn btn-success btn-sm" th:text="#{permit.downloadPdf}">Download Certificate (PDF)</a>
+                    <a th:href="@{'/verify/' + ${lookupResult.permit.vendor.vendorCode}}"
+                       class="btn btn-outline btn-sm" th:text="#{permit.verifyPublic}">Public Verification Page</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="grid-2">
+        <section class="card">
+            <h2 class="card-title">Record New Violation</h2>
+            <form th:action="@{/inspector/violations}" th:object="${violationForm}" method="post">
+                <div class="form-group">
+                    <label for="vPermitNumber">Vendor Permit Number *</label>
+                    <input id="vPermitNumber" type="text" th:field="*{permitNumber}" class="form-control" required
+                           placeholder="e.g. SVP-2026-100001"/>
+                    <div class="field-error" th:if="${#fields.hasErrors('permitNumber')}" th:errors="*{permitNumber}"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="inspectedZoneId">Inspected Microzone *</label>
+                    <select id="inspectedZoneId" th:field="*{inspectedZoneId}" class="form-control" required>
+                        <option value="">-- Select Inspected Microzone --</option>
+                        <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.code + ' - ' + z.name}"></option>
+                    </select>
+                    <div class="field-error" th:if="${#fields.hasErrors('inspectedZoneId')}" th:errors="*{inspectedZoneId}"></div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="violationType">Violation Type *</label>
+                        <select id="violationType" th:field="*{violationType}" class="form-control" required>
+                            <option value="">-- Select Type --</option>
+                            <option th:each="vt : ${violationTypes}" th:value="${vt}" th:text="${vt.displayName}"></option>
+                        </select>
+                        <div class="field-error" th:if="${#fields.hasErrors('violationType')}" th:errors="*{violationType}"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="fineAmount">Fine Amount ($) *</label>
+                        <input id="fineAmount" type="number" step="0.01" min="0" th:field="*{fineAmount}" class="form-control" required placeholder="25.00"/>
+                        <div class="field-error" th:if="${#fields.hasErrors('fineAmount')}" th:errors="*{fineAmount}"></div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="remarks">Inspector Remarks *</label>
+                    <textarea id="remarks" th:field="*{remarks}" class="form-control" required
+                              placeholder="Describe observed violation, spot discrepancy, or warning given..."></textarea>
+                    <div class="field-error" th:if="${#fields.hasErrors('remarks')}" th:errors="*{remarks}"></div>
+                </div>
+
+                <button type="submit" class="btn btn-danger">Record Violation Notice</button>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title">Recent Field Violations</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Permit / Vendor</th>
+                        <th>Violation &amp; Zone</th>
+                        <th>Fine / Status</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(recentViolations)}">
+                        <td colspan="3" class="muted">No violations logged yet.</td>
+                    </tr>
+                    <tr th:each="v, stat : ${recentViolations}" th:if="${stat.index < 8}">
+                        <td>
+                            <code th:text="${v.permit != null ? v.permit.permitNumber : 'N/A'}">SVP</code><br/>
+                            <strong th:text="${v.vendor.user.name}">Vendor</strong>
+                        </td>
+                        <td>
+                            <strong th:text="${v.violationType.displayName}">Type</strong><br/>
+                            <span class="muted" th:text="${v.inspectedZone != null ? v.inspectedZone.name : 'N/A'}">Zone</span><br/>
+                            <span class="muted" th:text="${v.remarks}">Remarks</span>
+                        </td>
+                        <td>
+                            <strong th:text="'$' + ${v.fineAmount}">$0</strong><br/>
+                            <span class="badge"
+                                  th:classappend="${v.fineStatus.name() == 'PAID'} ? 'badge-success' : (${v.fineStatus.name() == 'WAIVED'} ? 'badge-info' : 'badge-danger')"
+                                  th:text="${v.fineStatus.displayName}">Unpaid</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

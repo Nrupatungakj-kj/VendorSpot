@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Easy Registration')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="wizard-box card">
+        <div th:if="${assistedMode}" class="alert alert-info">
+            &#x1F6E1;&#xFE0F; <strong>Assisted Field Registration:</strong> Vendors registered here by an Inspector or Volunteer are marked <strong>Field-verified</strong>.
+        </div>
+
+        <div class="wizard-progress-wrap">
+            <div class="wizard-step-label">
+                <span th:text="#{reg.title}">Easy Street Vendor Registration</span>
+                <span th:text="#{reg.stepOf(${step})}">Step 1 of 5</span>
+            </div>
+            <div class="wizard-progress">
+                <div class="wizard-progress-bar" th:style="'width:' + (${step} * 20) + '%'"></div>
+            </div>
+        </div>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+
+        <!-- STEP 1: Name + Optional Gov ID -->
+        <div th:if="${step == 1}">
+            <h1 class="wizard-question">&#x1F464; <span th:text="#{reg.step1.title}">What is your name?</span></h1>
+            <form th:action="@{${basePrefix + '/step/1'}}" method="post">
+                <div class="form-group">
+                    <label for="name">&#x270D;&#xFE0F; <span th:text="#{reg.step1.nameLabel}">Full Name</span> *</label>
+                    <input id="name" name="name" type="text" class="form-control form-control-lg"
+                           th:value="${wizard.name}" required autofocus placeholder="e.g. Ramesh Kumar"/>
+                </div>
+
+                <div class="form-group">
+                    <label for="idNumber">&#x1FAAA; <span th:text="#{reg.step1.idLabel}">Government ID (Optional)</span></label>
+                    <input id="idNumber" name="idNumber" type="text" class="form-control form-control-lg"
+                           th:value="${wizard.idNumber}" placeholder="Optional"/>
+                    <p class="muted mt-1" th:text="#{reg.step1.idHelp}">No ID? No problem. You can leave this blank.</p>
+                </div>
+
+                <div class="wizard-actions">
+                    <span></span>
+                    <button type="submit" class="btn btn-primary btn-lg" th:text="#{reg.next} + ' &#x27A1;'">Next Step</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- STEP 2: Mobile Number + 4-Digit PIN -->
+        <div th:if="${step == 2}">
+            <h1 class="wizard-question">&#x1F4F1; <span th:text="#{reg.step2.title}">Mobile Number &amp; 4-Digit PIN</span></h1>
+            <form th:action="@{${basePrefix + '/step/2'}}" method="post">
+                <div class="form-group">
+                    <label for="phone">&#x1F4DE; <span th:text="#{reg.step2.phoneLabel}">Mobile Number</span> *</label>
+                    <input id="phone" name="phone" type="tel" class="form-control form-control-lg"
+                           th:value="${wizard.phone}" required autofocus placeholder="10-digit mobile number"/>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="pin">&#x1F512; <span th:text="#{reg.step2.pinLabel}">4-Digit PIN</span> *</label>
+                        <input id="pin" name="pin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}"
+                               class="form-control form-control-lg" required placeholder="4 digits (e.g. 1234)"/>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="confirmPin">&#x2705; <span th:text="#{reg.step2.confirmPinLabel}">Re-enter PIN</span> *</label>
+                        <input id="confirmPin" name="confirmPin" type="password" inputmode="numeric" maxlength="4" pattern="\d{4}"
+                               class="form-control form-control-lg" required placeholder="Same 4 digits"/>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">&#x2709;&#xFE0F; <span th:text="#{reg.step2.emailLabel}">Email (Optional)</span></label>
+                    <input id="email" name="email" type="email" class="form-control form-control-lg"
+                           th:value="${wizard.email}" placeholder="Optional"/>
+                </div>
+
+                <div class="wizard-actions">
+                    <a th:href="@{${basePrefix + '/step/1'}}" class="btn btn-outline btn-lg" th:text="'&#x2B05; ' + #{reg.back}">Back</a>
+                    <button type="submit" class="btn btn-primary btn-lg" th:text="#{reg.next} + ' &#x27A1;'">Next Step</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- STEP 3: Selfie Photo -->
+        <div th:if="${step == 3}">
+            <h1 class="wizard-question">&#x1F4F8; <span th:text="#{reg.step3.title}">Take or Upload Your Photo</span></h1>
+            <form th:action="@{${basePrefix + '/step/3'}}" method="post" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="photo">&#x1F4F7; <span th:text="#{reg.step3.photoLabel}">Selfie / Owner Photo (Optional)</span></label>
+                    <input id="photo" name="photo" type="file" accept="image/*" capture="user"
+                           class="form-control form-control-lg"/>
+                    <p class="muted mt-1" th:text="#{reg.step3.photoHelp}">This photo appears on your stall certificate and QR verification page.</p>
+                </div>
+
+                <div th:if="${wizard.hasPhoto()}" class="alert alert-success">
+                    &#x2705; Photo captured (<span th:text="${wizard.photoOriginalName ?: 'photo'}">photo</span>). Upload a new file to replace it, or continue.
+                </div>
+
+                <div class="wizard-actions">
+                    <a th:href="@{${basePrefix + '/step/2'}}" class="btn btn-outline btn-lg" th:text="'&#x2B05; ' + #{reg.back}">Back</a>
+                    <button type="submit" class="btn btn-primary btn-lg" th:text="#{reg.next} + ' &#x27A1;'">Next Step</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- STEP 4: Big Picture / Emoji Category Buttons -->
+        <div th:if="${step == 4}">
+            <h1 class="wizard-question">&#x1F6D2; <span th:text="#{reg.step4.title}">What do you sell?</span></h1>
+            <p class="muted" th:text="#{reg.step4.subtitle}">Tap any big picture button below to continue:</p>
+
+            <form th:action="@{${basePrefix + '/step/4'}}" method="post">
+                <div class="category-grid">
+                    <button th:each="cat : ${categories}"
+                            type="submit"
+                            name="category"
+                            th:value="${cat}"
+                            class="category-tile"
+                            th:classappend="${wizard.category == cat} ? 'selected' : ''">
+                        <span class="category-emoji" th:text="${cat.emoji}">🥬</span>
+                        <span th:text="${@mapUtil.localizedCategory(cat, #locale)}">Category</span>
+                    </button>
+                </div>
+
+                <div class="wizard-actions">
+                    <a th:href="@{${basePrefix + '/step/3'}}" class="btn btn-outline btn-lg" th:text="'&#x2B05; ' + #{reg.back}">Back</a>
+                </div>
+            </form>
+        </div>
+
+        <!-- STEP 5: Location (Geolocate + Area/Landmark Fallback) -->
+        <div th:if="${step == 5}">
+            <h1 class="wizard-question">&#x1F4CD; <span th:text="#{reg.step5.title}">Where do you sell?</span></h1>
+
+            <form th:action="@{${basePrefix + '/step/5'}}" method="post">
+                <input id="latitude" name="latitude" type="hidden" th:value="${wizard.latitude}"/>
+                <input id="longitude" name="longitude" type="hidden" th:value="${wizard.longitude}"/>
+
+                <div class="card" style="background-color:#f0f9ff; border-color:#7dd3fc;">
+                    <button type="button" id="detect-location-btn" class="btn btn-accent btn-lg" style="width:100%;">
+                        &#x1F4CD; <span th:text="#{reg.step5.detectBtn}">Detect my location</span>
+                    </button>
+                    <p id="geo-status" class="muted mt-1" style="margin-bottom:0; font-weight:600;">
+                        <span th:if="${wizard.latitude != null}"
+                              th:text="'Saved coordinates: ' + ${wizard.latitude} + ', ' + ${wizard.longitude}"></span>
+                        <span th:if="${wizard.latitude == null}">Tap the button above, or pick your area and landmark below.</span>
+                    </p>
+                </div>
+
+                <div class="form-group">
+                    <label for="ward">&#x1F3D8;&#xFE0F; <span th:text="#{reg.step5.wardLabel}">Area / Ward</span></label>
+                    <select id="ward" name="ward" class="form-control form-control-lg">
+                        <option value="">-- Select Area / Ward --</option>
+                        <option th:each="w : ${wards}" th:value="${w}" th:text="${w}" th:selected="${wizard.ward == w}"></option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="landmark">&#x1F3DB;&#xFE0F; <span th:text="#{reg.step5.landmarkLabel}">Nearby Landmark</span></label>
+                    <select id="landmark" name="landmark" class="form-control form-control-lg">
+                        <option value="">-- Select Nearby Landmark --</option>
+                        <option th:each="lm : ${landmarks}" th:value="${lm}" th:text="${lm}" th:selected="${wizard.landmark == lm}"></option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="customLandmark">&#x270F;&#xFE0F; Other Landmark / Street Spot (Optional)</label>
+                    <input id="customLandmark" name="customLandmark" type="text" class="form-control form-control-lg"
+                           placeholder="Type nearby shop, temple, bus stop..."/>
+                </div>
+
+                <div class="form-group">
+                    <label for="businessName">&#x1F3EA; <span th:text="#{reg.step5.stallLabel}">Stall Name (Optional)</span></label>
+                    <input id="businessName" name="businessName" type="text" class="form-control form-control-lg"
+                           th:value="${wizard.businessName}" placeholder="e.g. Fresh Fruit Cart"/>
+                </div>
+
+                <div class="wizard-actions">
+                    <a th:href="@{${basePrefix + '/step/4'}}" class="btn btn-outline btn-lg" th:text="'&#x2B05; ' + #{reg.back}">Back</a>
+                    <button type="submit" class="btn btn-success btn-lg" th:text="'&#x2705; ' + #{reg.finish}">Complete Registration</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<script th:if="${step == 5}" th:src="@{/js/geolocate.js}"></script>
+</body>
+</html>

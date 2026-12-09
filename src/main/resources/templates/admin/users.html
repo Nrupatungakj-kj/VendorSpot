@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Manage Users & Roles')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1>User &amp; Role Management</h1>
+            <p class="page-subtitle">Promote users to Admin, Inspector, or Volunteer, or demote back to Vendor. Last active Admin is protected.</p>
+        </div>
+        <form th:action="@{/admin/users}" method="get" class="inline-form">
+            <input type="text" name="q" th:value="${query}" class="form-control" placeholder="Search name, mobile, email..."/>
+            <button type="submit" class="btn btn-primary">Search</button>
+            <a th:if="${!#strings.isEmpty(query)}" th:href="@{/admin/users}" class="btn btn-outline">Reset</a>
+        </form>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Mobile &amp; Email</th>
+                    <th>Current Role</th>
+                    <th>Status</th>
+                    <th>Promote / Demote Role</th>
+                    <th>Account</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(users)}">
+                    <td colspan="7" class="muted">No users found.</td>
+                </tr>
+                <tr th:each="u : ${users}">
+                    <td th:text="'#' + ${u.id}">#1</td>
+                    <td><strong th:text="${u.name}">User</strong></td>
+                    <td>
+                        <span th:text="${u.phone}">Phone</span><br/>
+                        <span class="muted" th:text="${u.email ?: 'No email'}">Email</span>
+                    </td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${u.role.name() == 'ADMIN'} ? 'badge-danger' : (${u.role.name() == 'INSPECTOR'} ? 'badge-info' : (${u.role.name() == 'VOLUNTEER'} ? 'badge-success' : 'badge-neutral'))"
+                              th:text="${u.role.displayName}">Role</span>
+                    </td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${u.enabled} ? 'badge-success' : 'badge-danger'"
+                              th:text="${u.enabled} ? 'Enabled' : 'Disabled'">Enabled</span>
+                    </td>
+                    <td>
+                        <div class="inline-form">
+                            <form th:each="r : ${roles}"
+                                  th:if="${r != u.role}"
+                                  th:action="@{'/admin/users/' + ${u.id} + '/role'}"
+                                  method="post">
+                                <input type="hidden" name="role" th:value="${r}"/>
+                                <button type="submit"
+                                        class="btn btn-sm"
+                                        th:classappend="${r.name() == 'ADMIN'} ? 'btn-warning' : (${r.name() == 'VENDOR'} ? 'btn-outline' : 'btn-primary')"
+                                        th:text="'Make ' + ${r.displayName}">Change</button>
+                            </form>
+                        </div>
+                    </td>
+                    <td>
+                        <form th:action="@{'/admin/users/' + ${u.id} + '/toggle-status'}" method="post">
+                            <button type="submit" class="btn btn-sm"
+                                    th:classappend="${u.enabled} ? 'btn-danger' : 'btn-success'"
+                                    th:text="${u.enabled} ? 'Disable' : 'Enable'">Toggle</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

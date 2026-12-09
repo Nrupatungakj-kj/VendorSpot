@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Digital Permit Card')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header no-print">
+        <div>
+            <h1>Digital Vending Permit &amp; Stall Certificate</h1>
+            <p class="page-subtitle">Official municipal authorization for allotted microzone spot.</p>
+        </div>
+        <div class="inline-form">
+            <a th:if="${activePermit != null}" th:href="@{'/permits/certificate/' + ${vendor.vendorCode}}"
+               class="btn btn-success" th:text="#{permit.downloadPdf}">Download Certificate (PDF)</a>
+            <a th:href="@{'/verify/' + ${vendor.vendorCode}}" class="btn btn-outline" th:text="#{permit.verifyPublic}">Public Verification Page</a>
+        </div>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div th:if="${activePermit != null}">
+        <div th:if="${activePermit.expiringSoon}" class="alert alert-warning no-print">
+            <strong>Expiring Soon Warning:</strong> Your permit expires in
+            <strong th:text="${activePermit.daysRemaining}">0</strong> day(s) on
+            <strong th:text="${activePermit.expiryDate}">Date</strong>. Renew below to keep your spot uninterrupted.
+        </div>
+
+        <article class="permit-card">
+            <div class="permit-card-header">
+                <div>
+                    <div style="font-size:0.78rem; text-transform:uppercase; letter-spacing:0.06em; opacity:0.85;">
+                        Municipal Street Vending Authority
+                    </div>
+                    <h2>Official Digital Street Vendor Permit</h2>
+                </div>
+                <div class="permit-number-box" th:text="${activePermit.permitNumber}">SVP-2026-000001</div>
+            </div>
+
+            <div class="permit-card-body">
+                <div th:if="${vendor.hasPhoto()}">
+                    <div class="permit-field-label">Vendor Photo</div>
+                    <img th:src="@{'/verify/' + ${vendor.vendorCode} + '/photo'}"
+                         alt="Vendor Photo" class="vendor-photo-lg mt-1"/>
+                </div>
+                <div>
+                    <div class="permit-field-label">Vendor Full Name</div>
+                    <div class="permit-field-value" th:text="${vendor.user.name}">Name</div>
+                    <div class="permit-field-label mt-2">Vendor ID</div>
+                    <div class="permit-field-value"><code th:text="${vendor.vendorCode}">VND</code></div>
+                    <div class="permit-field-label mt-2">Verification Status</div>
+                    <div class="permit-field-value">
+                        <span class="badge"
+                              th:classappend="${vendor.verificationStatus.name() == 'FIELD_VERIFIED'} ? 'badge-success' : (${vendor.verificationStatus.name() == 'VOUCHED'} ? 'badge-info' : 'badge-warning')"
+                              th:text="${@mapUtil.localizedVerification(vendor.verificationStatus, #locale)}">Status</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="permit-field-label">Vending Category</div>
+                    <div class="permit-field-value" th:text="${vendor.category.emoji + ' ' + @mapUtil.localizedCategory(vendor.category, #locale)}">Category</div>
+                    <div class="permit-field-label mt-2">Allotted Microzone</div>
+                    <div class="permit-field-value"
+                         th:text="${activePermit.microzone.code + ' — ' + activePermit.microzone.name}">Zone</div>
+                    <div class="permit-field-label mt-2">Allotted Spot Number</div>
+                    <div class="permit-field-value">
+                        <span class="badge badge-info" style="font-size:0.95rem;" th:text="${activePermit.spotNumber}">MZ-01</span>
+                    </div>
+                </div>
+                <div>
+                    <div class="permit-field-label">Issue Date</div>
+                    <div class="permit-field-value" th:text="${activePermit.issueDate}">2026-01-01</div>
+                    <div class="permit-field-label mt-2">Expiry Date (1-Year Term)</div>
+                    <div class="permit-field-value" th:text="${activePermit.expiryDate}">2027-01-01</div>
+                    <div class="permit-field-label mt-2">Renewals Completed</div>
+                    <div class="permit-field-value" th:text="${activePermit.renewalCount}">0</div>
+                </div>
+            </div>
+
+            <div class="permit-card-footer">
+                <span>Display your bilingual PDF certificate with QR code at your stall.</span>
+                <span class="no-print"><strong>Print Tip:</strong> Download the A4 PDF certificate above or use <code>Ctrl+P</code>.</span>
+            </div>
+        </article>
+
+        <!-- Maps Section: Zone/Spot + Vendor Detected Location -->
+        <div class="grid-2 no-print" th:if="${activePermit.microzone.hasCoordinates() || vendor.hasCoordinates()}">
+            <section class="card" th:if="${activePermit.microzone.hasCoordinates()}">
+                <h3 class="card-title">Allotted Zone &amp; Spot Map</h3>
+                <p class="muted mb-1">
+                    <strong th:text="${activePermit.microzone.name}">Zone</strong> &mdash;
+                    <span th:text="${activePermit.microzone.area}">Area</span>
+                    <span th:if="${activePermit.microzone.landmark}" th:text="' (' + ${activePermit.microzone.landmark} + ')'"></span>
+                </p>
+                <iframe class="map-frame"
+                        title="Allotted Zone OpenStreetMap"
+                        th:src="${@mapUtil.osmEmbedUrl(activePermit.microzone.latitude, activePermit.microzone.longitude)}"></iframe>
+            </section>
+
+            <section class="card" th:if="${vendor.hasCoordinates()}">
+                <h3 class="card-title">My Registered / Detected Location</h3>
+                <p class="muted mb-1">
+                    <span th:if="${vendor.ward}" th:text="${vendor.ward}">Ward</span>
+                    <span th:if="${vendor.landmark}" th:text="' &bull; ' + ${vendor.landmark}">Landmark</span>
+                    (<code th:text="${vendor.latitude + ', ' + vendor.longitude}">Coords</code>)
+                </p>
+                <iframe class="map-frame"
+                        title="Detected Vendor Location Map"
+                        th:src="${@mapUtil.osmEmbedUrl(vendor.latitude, vendor.longitude)}"></iframe>
+            </section>
+        </div>
+
+        <section class="card no-print" style="max-width:780px; margin:0 auto 1.5rem;">
+            <h3 class="card-title">Permit Actions</h3>
+            <div style="display:flex; flex-wrap:wrap; gap:0.85rem; align-items:center; justify-content:space-between;">
+                <a th:href="@{'/permits/certificate/' + ${vendor.vendorCode}}" class="btn btn-primary"
+                   th:text="#{permit.downloadPdf}">Download Certificate (PDF)</a>
+
+                <form th:action="@{'/vendor/permit/' + ${activePermit.id} + '/renew'}" method="post">
+                    <button type="submit" class="btn btn-success">Renew Permit (+1 Year)</button>
+                </form>
+
+                <form th:action="@{'/vendor/permit/' + ${activePermit.id} + '/surrender'}" method="post">
+                    <button type="submit" class="btn btn-danger">Surrender Permit &amp; Free Spot</button>
+                </form>
+            </div>
+            <p class="muted mt-1">
+                Renewing automatically updates your valid-to date on the re-issued PDF certificate.
+            </p>
+        </section>
+    </div>
+
+    <div th:if="${activePermit == null}" class="card no-print">
+        <h2 class="card-title">No Active Digital Permit</h2>
+        <p class="muted">You do not currently hold an active permit. Only approved vendors with an active permit can download the stall certificate PDF.</p>
+        <a th:href="@{/vendor/apply}" class="btn btn-primary">Apply for Permit</a>
+    </div>
+
+    <section class="card no-print">
+        <h2 class="card-title">Permit History</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Permit Number</th>
+                    <th>Microzone</th>
+                    <th>Spot</th>
+                    <th>Issue Date</th>
+                    <th>Expiry Date</th>
+                    <th>Renewals</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(permitHistory)}">
+                    <td colspan="7" class="muted">No permits issued yet.</td>
+                </tr>
+                <tr th:each="p : ${permitHistory}">
+                    <td><code th:text="${p.permitNumber}">SVP</code></td>
+                    <td th:text="${p.microzone.name}">Zone</td>
+                    <td th:text="${p.spotNumber}">Spot</td>
+                    <td th:text="${p.issueDate}">Issue</td>
+                    <td th:text="${p.expiryDate}">Expiry</td>
+                    <td th:text="${p.renewalCount}">0</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${p.status.name() == 'ACTIVE'} ? 'badge-success' : (${p.status.name() == 'EXPIRED'} ? 'badge-warning' : 'badge-danger')"
+                              th:text="${p.status.displayName}">Status</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
