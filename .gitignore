@@ -1,8 +1,11 @@
 target/
+**/target/
 src/main/resources/db.properties
+**/src/main/resources/db.properties
 .idea/
 .vscode/
 *.class
 *.iml
 .DS_Store
 src/test/resources/db.properties
+**/src/test/resources/db.properties
