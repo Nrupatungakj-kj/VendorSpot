@@ -1,0 +1,24 @@
+# Maven & Java build outputs
+target/
+*.jar
+*.war
+*.class
+*.log
+
+# IDE & OS files
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.DS_Store
+Thumbs.db
+
+# Local environment & runtime artifacts
+.env
+.env.*
+uploads/
+.tools/
+server-out.log
+server-err.log

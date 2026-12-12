@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${title} + ' | ' + #{app.title}">Street Vendor Permit System</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+
+<header th:fragment="navbar" class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" th:href="@{/}">
+            <span class="brand-emblem">SV</span>
+            <span th:text="#{app.title}">Street Vendor Microzone &amp; Permit Portal</span>
+        </a>
+
+        <nav class="nav-links">
+            <a th:href="@{/}" th:text="#{nav.home}">Home</a>
+            <a th:href="@{/zones}" th:text="#{nav.zones}">Microzones</a>
+            <a th:href="@{/zones/map}" th:text="#{nav.zonesMap}">Zones Map</a>
+
+            <!-- Vendor Navigation -->
+            <th:block sec:authorize="hasRole('VENDOR')">
+                <a th:href="@{/vendor/dashboard}" th:text="#{nav.dashboard}">Dashboard</a>
+                <a th:href="@{/vendor/apply}">Apply for Permit</a>
+                <a th:href="@{/vendor/applications}">Applications</a>
+                <a th:href="@{/vendor/permit}">Digital Permit</a>
+                <a th:href="@{/vendor/violations}">Violations</a>
+                <a th:href="@{/vendor/complaints}">Complaints</a>
+            </th:block>
+
+            <!-- Volunteer / Inspector Assisted Registration -->
+            <th:block sec:authorize="hasAnyRole('INSPECTOR', 'VOLUNTEER', 'ADMIN')">
+                <a th:href="@{/assisted/register(reset=true)}" th:text="#{nav.assisted}">Assisted Registration</a>
+            </th:block>
+
+            <!-- Inspector Navigation -->
+            <th:block sec:authorize="hasAnyRole('INSPECTOR', 'ADMIN')">
+                <a th:href="@{/inspector/dashboard}">Verify &amp; Violations</a>
+            </th:block>
+
+            <!-- Admin Navigation -->
+            <th:block sec:authorize="hasRole('ADMIN')">
+                <a th:href="@{/admin/dashboard}" th:text="#{nav.dashboard}">Dashboard</a>
+                <a th:href="@{/admin/zones}">Zones</a>
+                <a th:href="@{/admin/applications}">Apps</a>
+                <a th:href="@{/admin/permits}">Permits</a>
+                <a th:href="@{/admin/vendors}">Vendors</a>
+                <a th:href="@{/admin/users}">Users</a>
+                <a th:href="@{/admin/violations}">Violations</a>
+                <a th:href="@{/admin/complaints}">Complaints</a>
+                <a th:href="@{/admin/reports}">Reports</a>
+            </th:block>
+        </nav>
+
+        <div class="nav-user">
+            <div class="lang-switch" aria-label="Language switcher">
+                <a class="lang-btn" th:classappend="${#locale.language == 'en'} ? 'active' : ''"
+                   th:href="@{''(lang='en')}">EN</a>
+                <a class="lang-btn" th:classappend="${#locale.language == 'hi'} ? 'active' : ''"
+                   th:href="@{''(lang='hi')}">हिन्दी</a>
+                <a class="lang-btn" th:classappend="${#locale.language == 'kn'} ? 'active' : ''"
+                   th:href="@{''(lang='kn')}">ಕನ್ನಡ</a>
+            </div>
+
+            <th:block sec:authorize="!isAuthenticated()">
+                <a class="btn btn-light btn-sm" th:href="@{/login}" th:text="#{nav.signIn}">Sign In</a>
+                <a class="btn btn-accent btn-sm" th:href="@{/register(reset=true)}" th:text="#{nav.register}">Vendor Register</a>
+            </th:block>
+
+            <th:block sec:authorize="isAuthenticated()">
+                <span class="user-pill">
+                    <span sec:authentication="principal.fullName">User</span>
+                    (<span sec:authentication="principal.role.displayName">Role</span>)
+                </span>
+                <form th:action="@{/logout}" method="post">
+                    <button type="submit" class="btn-logout" th:text="#{nav.logout}">Logout</button>
+                </form>
+            </th:block>
+        </div>
+    </div>
+</header>
+
+<div th:fragment="alerts">
+    <div th:if="${successMessage}" class="alert alert-success" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+    <div th:if="${warningMessage}" class="alert alert-warning" th:text="${warningMessage}"></div>
+</div>
+
+<footer th:fragment="footer" class="footer">
+    Municipal Street Vendor Microzone &amp; Permit Management System &mdash; Transparent Digital Vending Governance
+</footer>
+
+</body>
+</html>

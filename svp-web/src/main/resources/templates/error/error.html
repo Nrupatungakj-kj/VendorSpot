@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Request Error')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <div class="auth-box card" style="text-align:center;">
+        <span class="badge badge-warning" th:text="'HTTP ' + (${status ?: 400})">Error</span>
+        <h1 class="mt-1" th:text="${errorTitle ?: 'Request Could Not Be Completed'}">Error</h1>
+        <p class="muted" th:text="${errorMessage ?: 'Please check your input and try again.'}">Error message</p>
+        <a th:href="@{/dashboard}" class="btn btn-primary mt-1">Back to Dashboard</a>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

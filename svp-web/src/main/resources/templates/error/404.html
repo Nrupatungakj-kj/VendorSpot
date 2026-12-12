@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Page Not Found')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <div class="auth-box card" style="text-align:center;">
+        <span class="badge badge-warning">HTTP 404</span>
+        <h1 class="mt-1" th:text="${errorTitle ?: 'Page Not Found'}">Page Not Found</h1>
+        <p class="muted" th:text="${errorMessage ?: 'The requested resource could not be found.'}">Not Found</p>
+        <a th:href="@{/}" class="btn btn-primary mt-1">Go Home</a>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

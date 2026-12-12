@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sign In')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="auth-box card">
+        <h1 class="card-title" th:text="#{login.title}">Sign In to Portal</h1>
+        <p class="muted" th:text="#{login.subtitle}">Enter your Mobile Number + 4-digit PIN (or Email + Password).</p>
+
+        <div th:replace="~{fragments/layout :: alerts}"></div>
+        <div th:if="${param.error}" class="alert alert-error">
+            Invalid mobile/email or PIN/password, or account disabled.
+        </div>
+        <div th:if="${param.logout}" class="alert alert-info">
+            You have been signed out safely.
+        </div>
+
+        <form th:action="@{/login}" method="post">
+            <div class="form-group">
+                <label for="identifier">&#x1F4F1; <span th:text="#{login.identifier}">Mobile Number or Email</span></label>
+                <input id="identifier" name="identifier" type="text" class="form-control form-control-lg"
+                       required autofocus placeholder="9811100011 or you@example.com"/>
+            </div>
+
+            <div class="form-group">
+                <label for="password">&#x1F512; <span th:text="#{login.secret}">4-Digit PIN or Password</span></label>
+                <input id="password" name="password" type="password" class="form-control form-control-lg"
+                       required placeholder="••••"/>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg" style="width:100%;" th:text="#{login.submit}">Sign In</button>
+        </form>
+
+        <p class="muted mt-2" style="text-align:center;">
+            New street vendor? <a th:href="@{/register(reset=true)}" style="font-weight:700;">Easy 5-Step Registration</a>
+        </p>
+
+        <div class="alert alert-info mt-2" style="font-size:0.84rem;"
+             th:if="${@environment.acceptsProfiles('dev')}">
+            <strong>Demo Accounts (Dev Profile Only):</strong><br/>
+            Admin: <code>admin@municipality.gov</code> / <code>Admin@123</code><br/>
+            Inspector: <code>inspector@municipality.gov</code> / <code>Inspector@123</code><br/>
+            Volunteer: <code>volunteer@municipality.gov</code> / <code>Volunteer@123</code><br/>
+            Vendor (Active): Mobile <code>9811100011</code> / PIN <code>1234</code><br/>
+            Vendor (Expiring Soon): Mobile <code>9811100022</code> / PIN <code>1234</code>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

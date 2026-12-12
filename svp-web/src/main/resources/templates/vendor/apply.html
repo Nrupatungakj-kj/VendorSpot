@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Apply for Permit')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1>Apply for Vending Permit</h1>
+            <p class="page-subtitle">
+                Your Vendor Category: <strong th:text="${vendor.category.emoji + ' ' + @mapUtil.localizedCategory(vendor.category, #locale)}">Category</strong> &bull;
+                No document upload is required.
+            </p>
+        </div>
+        <a th:href="@{/vendor/applications}" class="btn btn-outline">My Applications</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div th:if="${activePermit != null}" class="alert alert-info">
+        You currently hold an active permit (<strong th:text="${activePermit.permitNumber}">SVP</strong>) valid until
+        <strong th:text="${activePermit.expiryDate}">Date</strong>. You can renew it from your
+        <a th:href="@{/vendor/permit}">Digital Permit Card</a> page.
+    </div>
+
+    <div class="grid-2">
+        <section class="card">
+            <h2 class="card-title">Permit Application Form</h2>
+            <form th:action="@{/vendor/apply}" th:object="${applicationDto}" method="post" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="preferredZoneId">&#x1F4CD; Preferred Microzone *</label>
+                    <select id="preferredZoneId" th:field="*{preferredZoneId}" class="form-control form-control-lg" required>
+                        <option value="">-- Select an Active Microzone --</option>
+                        <option th:each="zone : ${zones}"
+                                th:value="${zone.id}"
+                                th:with="occ=${occupancyMap[zone.id] ?: 0}, eligible=${zone.allowedCategories.contains(vendor.category)}"
+                                th:text="${zone.code + ' - ' + zone.name + ' (' + occ + '/' + zone.capacity + ' spots' + (eligible ? '' : ' - Category Not Allowed') + ')'}">
+                        </option>
+                    </select>
+                    <div class="field-error" th:if="${#fields.hasErrors('preferredZoneId')}" th:errors="*{preferredZoneId}"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="stallDetails">&#x1F6D2; What are you selling &amp; stall type? *</label>
+                    <textarea id="stallDetails" th:field="*{stallDetails}" class="form-control" required
+                              placeholder="e.g. Pushcart selling fresh vegetables and greens, 5ft x 3ft..."></textarea>
+                    <div class="field-error" th:if="${#fields.hasErrors('stallDetails')}" th:errors="*{stallDetails}"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="document">&#x1F4C4; Optional Supporting Document (if available, max 5 MB)</label>
+                    <input id="document" name="document" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.txt"/>
+                    <p class="muted mt-1">Have no documents? No problem &mdash; leave this empty and submit directly.</p>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg" th:disabled="${activePermit != null}">Submit Permit Application</button>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title">Zone Eligibility &amp; Capacity</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Zone</th>
+                        <th>Occupancy</th>
+                        <th>Eligibility</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="zone : ${zones}">
+                        <td>
+                            <strong th:text="${zone.name}">Zone</strong><br/>
+                            <span class="muted" th:text="${zone.area}">Area</span>
+                        </td>
+                        <td th:with="occ=${occupancyMap[zone.id] ?: 0}">
+                            <span th:text="${occ} + ' / ' + ${zone.capacity}">0/10</span><br/>
+                            <span th:if="${occ >= zone.capacity}" class="badge badge-warning">Full (Waitlist)</span>
+                            <span th:if="${occ < zone.capacity}" class="badge badge-success">Spots Available</span>
+                        </td>
+                        <td>
+                            <span th:if="${zone.allowedCategories.contains(vendor.category)}" class="badge badge-success">Eligible</span>
+                            <span th:if="${!zone.allowedCategories.contains(vendor.category)}" class="badge badge-danger">Not Allowed</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

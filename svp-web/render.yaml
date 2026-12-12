@@ -1,0 +1,42 @@
+databases:
+  - name: street-vendor-permit-db
+    plan: free
+    databaseName: vendor_permit_db
+    user: vendor_app
+
+services:
+  - type: web
+    name: street-vendor-permit-system
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /zones
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: PGHOST
+        fromDatabase:
+          name: street-vendor-permit-db
+          property: host
+      - key: PGPORT
+        fromDatabase:
+          name: street-vendor-permit-db
+          property: port
+      - key: PGDATABASE
+        fromDatabase:
+          name: street-vendor-permit-db
+          property: database
+      - key: SPRING_DATASOURCE_USERNAME
+        fromDatabase:
+          name: street-vendor-permit-db
+          property: user
+      - key: SPRING_DATASOURCE_PASSWORD
+        fromDatabase:
+          name: street-vendor-permit-db
+          property: password
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: APP_PUBLIC_BASE_URL
+        sync: false

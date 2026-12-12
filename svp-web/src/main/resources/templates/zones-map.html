@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Zones Map')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1>Municipal Microzones Map</h1>
+            <p class="page-subtitle">Interactive OpenStreetMap view of designated vending zones and landmarks (pure HTML embed, zero map JS libraries).</p>
+        </div>
+        <a th:href="@{/zones}" class="btn btn-outline">Zone Directory</a>
+    </div>
+
+    <div class="filter-tabs">
+        <a th:each="z : ${zones}"
+           th:if="${z.hasCoordinates()}"
+           th:href="@{/zones/map(zoneId=${z.id})}"
+           class="filter-tab"
+           th:classappend="${selectedZone != null && selectedZone.id == z.id} ? 'active' : ''"
+           th:text="${z.code + ' — ' + z.name}">Zone</a>
+    </div>
+
+    <section class="card" th:if="${selectedZone != null && selectedZone.hasCoordinates()}">
+        <div class="card-title">
+            <span th:text="${selectedZone.code + ' — ' + selectedZone.name}">Selected Zone</span>
+            <a th:href="${@mapUtil.osmDirectUrl(selectedZone.latitude, selectedZone.longitude)}"
+               target="_blank" rel="noopener" class="btn btn-outline btn-sm">Open Full OpenStreetMap</a>
+        </div>
+        <p class="muted mb-2">
+            <strong>Area:</strong> <span th:text="${selectedZone.area}">Area</span>
+            <span th:if="${selectedZone.landmark}"> &bull; <strong>Landmark:</strong> <span th:text="${selectedZone.landmark}">Landmark</span></span>
+            &bull; <strong>Coordinates:</strong> <code th:text="${selectedZone.latitude + ', ' + selectedZone.longitude}">0, 0</code>
+            &bull; <strong th:with="occ=${occupancyMap[selectedZone.id] ?: 0}"
+                           th:text="'Spots: ' + ${occ} + ' / ' + ${selectedZone.capacity}">Spots</strong>
+        </p>
+        <iframe class="map-frame-lg"
+                title="Selected Microzone OpenStreetMap"
+                th:src="${@mapUtil.osmEmbedUrl(selectedZone.latitude, selectedZone.longitude)}"></iframe>
+    </section>
+
+    <div class="grid-2">
+        <section class="card" th:each="z : ${zones}" th:if="${z.hasCoordinates()}">
+            <div class="card-title">
+                <span th:text="${z.code + ' — ' + z.name}">Zone</span>
+                <span class="badge"
+                      th:with="occ=${occupancyMap[z.id] ?: 0}"
+                      th:classappend="${occ >= z.capacity} ? 'badge-warning' : 'badge-success'"
+                      th:text="${occ + ' / ' + z.capacity + ' spots'}">0/10</span>
+            </div>
+            <p class="muted mb-1">
+                <span th:text="${z.area}">Area</span>
+                <span th:if="${z.landmark}" th:text="' &bull; ' + ${z.landmark}">Landmark</span>
+            </p>
+            <iframe class="map-frame"
+                    title="Microzone Map"
+                    th:src="${@mapUtil.osmEmbedUrl(z.latitude, z.longitude)}"></iframe>
+        </section>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

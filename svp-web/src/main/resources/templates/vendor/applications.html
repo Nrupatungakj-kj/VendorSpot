@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('My Applications')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1>My Permit Applications</h1>
+            <p class="page-subtitle">Track submission status, waiting list position, and officer remarks.</p>
+        </div>
+        <a th:href="@{/vendor/apply}" class="btn btn-primary">New Application</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Preferred Microzone</th>
+                    <th>Stall Details</th>
+                    <th>Document</th>
+                    <th>Status</th>
+                    <th>Submitted</th>
+                    <th>Officer Remarks</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(applications)}">
+                    <td colspan="7" class="muted">You have not submitted any permit applications yet.</td>
+                </tr>
+                <tr th:each="app : ${applications}">
+                    <td th:text="'#' + ${app.id}">#1</td>
+                    <td>
+                        <strong th:text="${app.preferredZone.name}">Zone</strong><br/>
+                        <span class="muted" th:text="${app.preferredZone.code} + ' &bull; ' + ${app.preferredZone.area}">Area</span>
+                    </td>
+                    <td th:text="${app.stallDetails}">Details</td>
+                    <td>
+                        <a th:if="${app.hasDocument()}" th:href="@{'/files/applications/' + ${app.id}}" class="btn btn-outline btn-sm"
+                           th:text="${app.documentOriginalName}">Download</a>
+                        <span th:if="${!app.hasDocument()}" class="muted">None uploaded</span>
+                    </td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${app.status.name() == 'APPROVED'} ? 'badge-success' : (${app.status.name() == 'REJECTED' || app.status.name() == 'EXPIRED'} ? 'badge-danger' : (${app.status.name() == 'WAITLISTED'} ? 'badge-info' : 'badge-warning'))"
+                              th:text="${app.status.displayName}">Pending</span>
+                        <div th:if="${app.status.name() == 'WAITLISTED' && app.waitlistPosition != null}" class="muted mt-1">
+                            Queue Position: <strong th:text="'#' + ${app.waitlistPosition}">#1</strong>
+                        </div>
+                    </td>
+                    <td th:text="${#temporals.format(app.submittedAt, 'dd MMM yyyy HH:mm')}">Date</td>
+                    <td th:text="${app.adminRemarks ?: 'Awaiting review'}">Remarks</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
