@@ -225,7 +225,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="fineAmount">Fine Amount ($) *</label>
+                        <label for="fineAmount">Fine Amount (INR / ₹) *</label>
                         <input id="fineAmount" type="number" step="0.01" min="0" th:field="*{fineAmount}" class="form-control" required placeholder="25.00"/>
                         <div class="field-error" th:if="${#fields.hasErrors('fineAmount')}" th:errors="*{fineAmount}"></div>
                     </div>
@@ -268,7 +268,7 @@
                             <span class="muted" th:text="${v.remarks}">Remarks</span>
                         </td>
                         <td>
-                            <strong th:text="'$' + ${v.fineAmount}">$0</strong><br/>
+                            <strong th:text="'₹' + ${v.fineAmount}">₹0</strong><br/>
                             <span class="badge"
                                   th:classappend="${v.fineStatus.name() == 'PAID'} ? 'badge-success' : (${v.fineStatus.name() == 'WAIVED'} ? 'badge-info' : 'badge-danger')"
                                   th:text="${v.fineStatus.displayName}">Unpaid</span>

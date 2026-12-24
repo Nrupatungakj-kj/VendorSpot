@@ -7,10 +7,10 @@ These scripts initialize a **fresh, empty MySQL 8 cloud database** (such as Rail
 Run against your explicitly selected target cloud database **in batch mode without `--force`**, stopping immediately on any error:
 
 1. `01_schema.sql` — Base P1 tables (`CREATE TABLE IF NOT EXISTS`, no `DROP TABLE`, no `USE`)
-2. `02_migration_001_hybrid_allocation.sql` — Adds `application.preferred_zone_id` FK, `zone_allowed_category` table, and categories for Zones 1–3
+2. `02_migration_001_hybrid_allocation.sql` — Adds `application.preferred_zone_id` FK and creates the `zone_allowed_category` table (zone-category mappings are inserted in `05_seed_bengaluru_demo.sql` after zones exist)
 3. `03_migration_002_web_integration.sql` — Adds phone/enabled/nullable-email on `users`, `user_role_assignments`, verification metadata on `vendor_profile`, `vendor_vouches`, `violations`, `complaints`, and zone metadata columns
 4. `04_migration_003_permit_verification_token.sql` — Adds `permit.verification_token_hash CHAR(64)`, `permit.token_issued_at DATETIME`, and unique index `uq_permit_token_hash`
-5. `05_seed_bengaluru_demo.sql` — Seeds Zones 1–6 (40 slots, Zone 4 `School Gate` restricted), `zone_neighbor`, `zone_allowed_category` (Zones 5 & 6), Bengaluru OSM/Wikipedia reference metadata, and `allocation_window` #1 (`OPEN`). **Zero demo users, vendors, applications, permits, or draw logs.**
+5. `05_seed_bengaluru_demo.sql` — Seeds Zones 1–6 (40 slots, Zone 4 `School Gate` restricted), `zone_neighbor`, `zone_allowed_category` (Zones 1–3, 5 & 6), Bengaluru OSM/Wikipedia reference metadata, and `allocation_window` #1 (`OPEN`). **Zero demo users, vendors, applications, permits, or draw logs.**
 6. `06_seed_slot_demand_72.sql` — Seeds **72 synthetic demonstration `slot_demand` rows** generated from `ml/artifacts/slot_demand_export.json` (`model_version=rf-synth-v1`, `scored_on=2026-12-23`, Zone 4 excluded). **NOT measured Bengaluru demand.**
 
 > **Note:** After initialization, provision the **single initial `ADMIN` account** once by starting the app with `APP_ADMIN_BOOTSTRAP_ENABLED=true`, `APP_ADMIN_BOOTSTRAP_EMAIL`, and a strong `APP_ADMIN_BOOTSTRAP_PASSWORD`. Immediately after first login, set `APP_ADMIN_BOOTSTRAP_ENABLED=false` and remove `APP_ADMIN_BOOTSTRAP_PASSWORD` from Railway environment variables.

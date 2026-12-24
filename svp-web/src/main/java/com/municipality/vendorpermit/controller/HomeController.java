@@ -233,6 +233,15 @@ public class HomeController {
         return "redirect:/vendor/dashboard";
     }
 
+    @GetMapping({"/verify", "/verify/"})
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NOT_FOUND)
+    public String publicVerifyRoot(Model model) {
+        model.addAttribute("status", 404);
+        model.addAttribute("errorTitle", "Verification Token Required");
+        model.addAttribute("errorMessage", "Please scan a valid permit QR code or use a verification link to check a permit.");
+        return "error/404";
+    }
+
     @GetMapping("/verify/p/{token}")
     public String publicVerifyPermitByToken(@PathVariable String token, Model model) throws java.sql.SQLException {
         JdbcCertificateAdapterService ca = certAdapterProvider.getIfAvailable();

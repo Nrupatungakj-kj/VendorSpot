@@ -125,8 +125,17 @@ public class AdminController {
         return "admin/dashboard";
     }
 
+    private boolean isMysqlMode() {
+        return reportQueryProvider.getIfAvailable() != null;
+    }
+
     @GetMapping("/zones")
-    public String listZones(Model model) {
+    public String listZones(Model model, RedirectAttributes redirectAttributes) {
+        if (isMysqlMode()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Zone management is read-only in MySQL mode. Use the Zones and Zones Map pages to view Bengaluru microzones.");
+            return "redirect:/admin/dashboard";
+        }
         if (!model.containsAttribute("zoneForm")) {
             model.addAttribute("zoneForm", new MicrozoneFormDto());
         }
@@ -142,6 +151,11 @@ public class AdminController {
                              BindingResult bindingResult,
                              Model model,
                              RedirectAttributes redirectAttributes) {
+        if (isMysqlMode()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Zone management is read-only in MySQL mode.");
+            return "redirect:/admin/dashboard";
+        }
         if (bindingResult.hasErrors()) {
             model.addAttribute("zones", microzoneService.findAll());
             model.addAttribute("occupancyMap", microzoneService.getOccupancyMap());
@@ -165,7 +179,12 @@ public class AdminController {
     }
 
     @GetMapping("/zones/{id}/edit")
-    public String editZoneForm(@PathVariable Long id, Model model) {
+    public String editZoneForm(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
+        if (isMysqlMode()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Zone management is read-only in MySQL mode.");
+            return "redirect:/admin/dashboard";
+        }
         Microzone zone = microzoneService.findById(id);
         MicrozoneFormDto dto = new MicrozoneFormDto();
         dto.setId(zone.getId());
@@ -193,6 +212,11 @@ public class AdminController {
                              BindingResult bindingResult,
                              Model model,
                              RedirectAttributes redirectAttributes) {
+        if (isMysqlMode()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Zone management is read-only in MySQL mode.");
+            return "redirect:/admin/dashboard";
+        }
         if (bindingResult.hasErrors()) {
             dto.setId(id);
             model.addAttribute("categories", VendorCategory.values());
@@ -218,6 +242,11 @@ public class AdminController {
 
     @PostMapping("/zones/{id}/delete")
     public String deleteZone(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        if (isMysqlMode()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Zone management is read-only in MySQL mode.");
+            return "redirect:/admin/dashboard";
+        }
         try {
             microzoneService.deleteZone(id);
             redirectAttributes.addFlashAttribute("successMessage", "Microzone deleted.");
@@ -462,7 +491,14 @@ public class AdminController {
     }
 
     @GetMapping("/vendors")
-    public String listVendors(@RequestParam(value = "q", required = false) String query, Model model) {
+    public String listVendors(@RequestParam(value = "q", required = false) String query,
+                              Model model,
+                              RedirectAttributes redirectAttributes) {
+        if (isMysqlMode()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Legacy vendor directory is unavailable in MySQL mode. Use Vendor Verification & Exception Review to manage vendors.");
+            return "redirect:/admin/dashboard";
+        }
         List<Vendor> vendors = vendorRepository.findAllByOrderByRegisteredAtDesc();
         if (query != null && !query.isBlank()) {
             String q = query.trim().toLowerCase();
@@ -490,6 +526,11 @@ public class AdminController {
     public String toggleVendorStatus(@PathVariable Long userId,
                                      @AuthenticationPrincipal CustomUserDetails adminUser,
                                      RedirectAttributes redirectAttributes) {
+        if (isMysqlMode()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Legacy vendor directory is unavailable in MySQL mode.");
+            return "redirect:/admin/dashboard";
+        }
         try {
             authService.toggleUserStatus(userId, adminUser.getUserId());
             redirectAttributes.addFlashAttribute("successMessage", "Vendor account status updated.");
@@ -500,7 +541,14 @@ public class AdminController {
     }
 
     @GetMapping("/users")
-    public String listUsers(@RequestParam(value = "q", required = false) String query, Model model) {
+    public String listUsers(@RequestParam(value = "q", required = false) String query,
+                            Model model,
+                            RedirectAttributes redirectAttributes) {
+        if (isMysqlMode()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Legacy user and role management is unavailable in MySQL mode.");
+            return "redirect:/admin/dashboard";
+        }
         List<User> users = authService.searchUsers(query);
         model.addAttribute("users", users);
         model.addAttribute("roles", Role.values());
@@ -513,6 +561,11 @@ public class AdminController {
                                  @RequestParam("role") Role role,
                                  @AuthenticationPrincipal CustomUserDetails adminUser,
                                  RedirectAttributes redirectAttributes) {
+        if (isMysqlMode()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Legacy user and role management is unavailable in MySQL mode.");
+            return "redirect:/admin/dashboard";
+        }
         try {
             User updated = authService.changeUserRole(id, role, adminUser.getUserId());
             redirectAttributes.addFlashAttribute("successMessage",
@@ -527,6 +580,11 @@ public class AdminController {
     public String toggleUserStatus(@PathVariable Long id,
                                    @AuthenticationPrincipal CustomUserDetails adminUser,
                                    RedirectAttributes redirectAttributes) {
+        if (isMysqlMode()) {
+            redirectAttributes.addFlashAttribute("warningMessage",
+                    "Legacy user and role management is unavailable in MySQL mode.");
+            return "redirect:/admin/dashboard";
+        }
         try {
             authService.toggleUserStatus(id, adminUser.getUserId());
             redirectAttributes.addFlashAttribute("successMessage", "User account status updated.");

@@ -47,7 +47,7 @@
                         <span class="muted" th:text="${v.remarks}">Remarks</span>
                     </td>
                     <td th:text="${v.recordedBy.name}">Inspector</td>
-                    <td><strong th:text="'$' + ${v.fineAmount}">$0.00</strong></td>
+                    <td><strong th:text="'₹' + ${v.fineAmount}">₹0.00</strong></td>
                     <td>
                         <span class="badge mb-1"
                               th:classappend="${v.fineStatus.name() == 'PAID'} ? 'badge-success' : (${v.fineStatus.name() == 'WAIVED'} ? 'badge-info' : 'badge-danger')"
