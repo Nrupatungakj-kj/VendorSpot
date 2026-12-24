@@ -16,13 +16,22 @@ import com.municipality.vendorpermit.exception.BusinessRuleException;
 import com.municipality.vendorpermit.repository.PermitRepository;
 import com.municipality.vendorpermit.repository.VendorRepository;
 import com.municipality.vendorpermit.security.CustomUserDetails;
+import com.municipality.vendorpermit.service.AdminAllocationService;
 import com.municipality.vendorpermit.service.AuthService;
 import com.municipality.vendorpermit.service.ComplaintService;
 import com.municipality.vendorpermit.service.InspectionService;
+import com.municipality.vendorpermit.service.JdbcAllocationQueryService;
+import com.municipality.vendorpermit.service.JdbcComplaintService;
+import com.municipality.vendorpermit.service.JdbcReportQueryService;
+import com.municipality.vendorpermit.service.JdbcViolationService;
 import com.municipality.vendorpermit.service.MicrozoneService;
 import com.municipality.vendorpermit.service.PermitService;
 import com.municipality.vendorpermit.service.ReportService;
+import com.svp.model.DrawResult;
+import com.svp.model.Shift;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -51,6 +60,11 @@ public class AdminController {
     private final AuthService authService;
     private final InspectionService inspectionService;
     private final ComplaintService complaintService;
+    private final ObjectProvider<JdbcAllocationQueryService> queryServiceProvider;
+    private final ObjectProvider<AdminAllocationService> adminAllocationServiceProvider;
+    private final ObjectProvider<JdbcReportQueryService> reportQueryProvider;
+    private final ObjectProvider<JdbcComplaintService> complaintServiceProvider;
+    private final ObjectProvider<JdbcViolationService> violationServiceProvider;
 
     public AdminController(ReportService reportService,
                            MicrozoneService microzoneService,
@@ -59,7 +73,12 @@ public class AdminController {
                            PermitRepository permitRepository,
                            AuthService authService,
                            InspectionService inspectionService,
-                           ComplaintService complaintService) {
+                           ComplaintService complaintService,
+                           ObjectProvider<JdbcAllocationQueryService> queryServiceProvider,
+                           ObjectProvider<AdminAllocationService> adminAllocationServiceProvider,
+                           ObjectProvider<JdbcReportQueryService> reportQueryProvider,
+                           ObjectProvider<JdbcComplaintService> complaintServiceProvider,
+                           ObjectProvider<JdbcViolationService> violationServiceProvider) {
         this.reportService = reportService;
         this.microzoneService = microzoneService;
         this.permitService = permitService;
@@ -68,10 +87,35 @@ public class AdminController {
         this.authService = authService;
         this.inspectionService = inspectionService;
         this.complaintService = complaintService;
+        this.queryServiceProvider = queryServiceProvider;
+        this.adminAllocationServiceProvider = adminAllocationServiceProvider;
+        this.reportQueryProvider = reportQueryProvider;
+        this.complaintServiceProvider = complaintServiceProvider;
+        this.violationServiceProvider = violationServiceProvider;
     }
 
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
+        JdbcReportQueryService rqs = reportQueryProvider.getIfAvailable();
+        JdbcAllocationQueryService qs = queryServiceProvider.getIfAvailable();
+        if (rqs != null && qs != null) {
+            try {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("stats", rqs.getAdminDashboardStats());
+                model.addAttribute("zoneRows", rqs.getZoneReportRows());
+                model.addAttribute("pendingApplications", qs.listAdminApplications(null, null, 0, 10).items());
+            } catch (java.sql.SQLException ex) {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("stats", Map.of("totalVendors", 0L, "pendingApps", 0L, "waitlistedApps", 0L,
+                        "occupancyPercent", 0, "activePermits", 0L, "totalCapacity", 0L,
+                        "totalViolations", 0L, "unpaidFines", 0L, "openComplaints", 0L));
+                model.addAttribute("zoneRows", List.of());
+                model.addAttribute("pendingApplications", List.of());
+                model.addAttribute("errorMessage", "Unable to load admin dashboard.");
+            }
+            return "admin/dashboard";
+        }
+
         model.addAttribute("stats", reportService.getAdminDashboardStats());
         model.addAttribute("zoneRows", reportService.getZoneReportRows());
         List<PermitApplication> pendingApps = permitService.getAllApplications().stream()
@@ -184,7 +228,35 @@ public class AdminController {
     }
 
     @GetMapping("/applications")
-    public String listApplications(@RequestParam(value = "status", required = false) String statusFilter, Model model) {
+    public String listApplications(@RequestParam(value = "windowId", required = false) Integer windowId,
+                                   @RequestParam(value = "status", required = false) String statusFilter,
+                                   @RequestParam(value = "page", defaultValue = "0") int page,
+                                   Model model) {
+        JdbcAllocationQueryService qs = queryServiceProvider.getIfAvailable();
+        if (qs != null) {
+            try {
+                model.addAttribute("mysqlMode", true);
+                var windows = qs.listWindows();
+                model.addAttribute("windows", windows);
+                Integer activeWindowId = windowId != null ? windowId
+                        : (windows.isEmpty() ? null : windows.get(0).windowId());
+                model.addAttribute("selectedWindowId", activeWindowId);
+                model.addAttribute("selectedStatus", statusFilter != null && !statusFilter.isBlank() ? statusFilter.toUpperCase() : "ALL");
+                model.addAttribute("groupedQueue", qs.getAdminQueueGroupedByStatus(activeWindowId));
+                model.addAttribute("pagedApps", qs.listAdminApplications(activeWindowId, statusFilter, page, 20));
+                model.addAttribute("waitlist", qs.listWaitlist(activeWindowId, 0, 50).items());
+                model.addAttribute("drawHistory", qs.listDrawHistory(activeWindowId));
+                model.addAttribute("auditHistory", qs.listAuditHistory(null, 0, 25).items());
+                model.addAttribute("morningSlots", qs.listSlots(null, Shift.MORNING));
+                model.addAttribute("eveningSlots", qs.listSlots(null, Shift.EVENING));
+                model.addAttribute("p1Statuses", List.of("ALL", "SUBMITTED", "SELECTED", "WAITLISTED", "INELIGIBLE", "APPROVED", "REJECTED"));
+            } catch (java.sql.SQLException ex) {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("errorMessage", "Unable to load P1 allocation queue.");
+            }
+            return "admin/applications";
+        }
+
         List<PermitApplication> applications = permitService.getAllApplications();
         if (statusFilter != null && !statusFilter.isBlank() && !"ALL".equalsIgnoreCase(statusFilter)) {
             try {
@@ -206,11 +278,49 @@ public class AdminController {
         return "admin/applications";
     }
 
+    @PostMapping("/draw")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String runAllocationDraw(@RequestParam("windowId") int windowId,
+                                    @RequestParam(value = "seed", required = false) Long seed,
+                                    @AuthenticationPrincipal CustomUserDetails adminUser,
+                                    RedirectAttributes redirectAttributes) {
+        AdminAllocationService alloc = adminAllocationServiceProvider.getIfAvailable();
+        if (alloc == null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "P1 draw service is only active in MySQL integration mode.");
+            return "redirect:/admin/applications";
+        }
+        try {
+            DrawResult res = alloc.runDraw(windowId, adminUser.getUserId().intValue(), seed);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Draw completed for window #" + windowId + " (seed " + res.seed() + "): "
+                            + res.selected() + " SELECTED (RESERVED), "
+                            + res.waitlisted() + " WAITLISTED, "
+                            + res.ineligible() + " INELIGIBLE.");
+        } catch (BusinessRuleException | java.sql.SQLException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin/applications?windowId=" + windowId;
+    }
+
     @PostMapping("/applications/{id}/approve")
+    @PreAuthorize("hasRole('ADMIN')")
     public String approveApplication(@PathVariable Long id,
                                      @RequestParam(value = "remarks", required = false) String remarks,
+                                     @RequestParam(value = "windowId", required = false) Integer windowId,
                                      @AuthenticationPrincipal CustomUserDetails adminUser,
                                      RedirectAttributes redirectAttributes) {
+        AdminAllocationService alloc = adminAllocationServiceProvider.getIfAvailable();
+        if (alloc != null) {
+            try {
+                var res = alloc.approveSelectedApplication(id, adminUser.getUserId().intValue(), remarks);
+                redirectAttributes.addFlashAttribute("successMessage",
+                        "Application #" + id + " approved! Activated permit " + res.permitNumber() + ".");
+            } catch (BusinessRuleException | com.municipality.vendorpermit.exception.ResourceNotFoundException | java.sql.SQLException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            }
+            return windowId != null ? "redirect:/admin/applications?windowId=" + windowId : "redirect:/admin/applications";
+        }
+
         try {
             String message = permitService.approveApplication(id, adminUser.getUser(), remarks);
             redirectAttributes.addFlashAttribute("successMessage", message);
@@ -221,10 +331,16 @@ public class AdminController {
     }
 
     @PostMapping("/applications/{id}/waitlist")
+    @PreAuthorize("hasRole('ADMIN')")
     public String waitlistApplication(@PathVariable Long id,
                                       @RequestParam(value = "remarks", required = false) String remarks,
                                       @AuthenticationPrincipal CustomUserDetails adminUser,
                                       RedirectAttributes redirectAttributes) {
+        if (queryServiceProvider.getIfAvailable() != null) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                    "Manual waitlisting is retired in P1 MySQL mode; P1 draws manage waitlisting automatically.");
+            return "redirect:/admin/applications";
+        }
         try {
             permitService.waitlistApplication(id, adminUser.getUser(), remarks);
             redirectAttributes.addFlashAttribute("successMessage",
@@ -236,10 +352,29 @@ public class AdminController {
     }
 
     @PostMapping("/applications/{id}/reject")
+    @PreAuthorize("hasRole('ADMIN')")
     public String rejectApplication(@PathVariable Long id,
                                     @RequestParam(value = "remarks", required = false) String remarks,
+                                    @RequestParam(value = "reason", required = false) String reason,
+                                    @RequestParam(value = "windowId", required = false) Integer windowId,
                                     @AuthenticationPrincipal CustomUserDetails adminUser,
                                     RedirectAttributes redirectAttributes) {
+        AdminAllocationService alloc = adminAllocationServiceProvider.getIfAvailable();
+        if (alloc != null) {
+            String finalReason = (reason != null && !reason.isBlank()) ? reason : remarks;
+            try {
+                var res = alloc.rejectSelectedApplication(id, adminUser.getUserId().intValue(), finalReason);
+                String msg = "Application #" + id + " rejected and reserved permit cancelled.";
+                if (res.promotedApplicationId().isPresent()) {
+                    msg += " Waitlisted application #" + res.promotedApplicationId().get() + " promoted to SELECTED (RESERVED) for review.";
+                }
+                redirectAttributes.addFlashAttribute("successMessage", msg);
+            } catch (BusinessRuleException | com.municipality.vendorpermit.exception.ResourceNotFoundException | java.sql.SQLException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            }
+            return windowId != null ? "redirect:/admin/applications?windowId=" + windowId : "redirect:/admin/applications";
+        }
+
         try {
             permitService.rejectApplication(id, adminUser.getUser(), remarks);
             redirectAttributes.addFlashAttribute("successMessage", "Application #" + id + " rejected.");
@@ -249,16 +384,70 @@ public class AdminController {
         return "redirect:/admin/applications";
     }
 
+    @PostMapping("/applications/{id}/override")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String overrideApplication(@PathVariable Long id,
+                                      @RequestParam("newSlotId") int newSlotId,
+                                      @RequestParam("newShift") Shift newShift,
+                                      @RequestParam("reason") String reason,
+                                      @RequestParam(value = "windowId", required = false) Integer windowId,
+                                      @AuthenticationPrincipal CustomUserDetails adminUser,
+                                      RedirectAttributes redirectAttributes) {
+        AdminAllocationService alloc = adminAllocationServiceProvider.getIfAvailable();
+        if (alloc == null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Override is only available in MySQL integration mode.");
+            return "redirect:/admin/applications";
+        }
+        try {
+            var res = alloc.overrideAllocation(id, newSlotId, newShift, adminUser.getUserId().intValue(), reason);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Application #" + id + " overridden to slot #" + res.newSlotId() + " (" + res.newShift() + "). Status remains SELECTED for review.");
+        } catch (BusinessRuleException | com.municipality.vendorpermit.exception.ResourceNotFoundException | java.sql.SQLException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return windowId != null ? "redirect:/admin/applications?windowId=" + windowId : "redirect:/admin/applications";
+    }
+
     @GetMapping("/permits")
-    public String listPermits(Model model) {
+    public String listPermits(@RequestParam(value = "status", required = false) String statusFilter,
+                              @RequestParam(value = "page", defaultValue = "0") int page,
+                              Model model) {
+        JdbcAllocationQueryService qs = queryServiceProvider.getIfAvailable();
+        if (qs != null) {
+            try {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("pagedPermits", qs.listAdminPermits(statusFilter, page, 20));
+                model.addAttribute("selectedStatus", statusFilter != null && !statusFilter.isBlank() ? statusFilter.toUpperCase() : "ALL");
+            } catch (java.sql.SQLException ex) {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("errorMessage", "Unable to load permits.");
+            }
+            return "admin/permits";
+        }
         model.addAttribute("permits", permitService.getAllPermits());
         return "admin/permits";
     }
 
     @PostMapping("/permits/{id}/revoke")
+    @PreAuthorize("hasRole('ADMIN')")
     public String revokePermit(@PathVariable Long id,
                                @RequestParam(value = "reason", required = false) String reason,
+                               @AuthenticationPrincipal CustomUserDetails adminUser,
                                RedirectAttributes redirectAttributes) {
+        if (queryServiceProvider.getIfAvailable() != null) {
+            try {
+                var promoted = com.svp.service.PermitService.releasePermit(id, "REVOKED", adminUser.getUserId().intValue());
+                String msg = "Permit #" + id + " revoked and slot released.";
+                if (promoted.isPresent()) {
+                    msg += " Waitlisted application #" + promoted.get() + " promoted to SELECTED (RESERVED).";
+                }
+                redirectAttributes.addFlashAttribute("successMessage", msg);
+            } catch (IllegalArgumentException | IllegalStateException | java.sql.SQLException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            }
+            return "redirect:/admin/permits";
+        }
+
         try {
             int promoted = permitService.revokePermit(id, reason);
             String msg = "Permit revoked and spot freed.";
@@ -349,15 +538,41 @@ public class AdminController {
 
     @GetMapping("/violations")
     public String listViolations(Model model) {
+        JdbcViolationService jvs = violationServiceProvider.getIfAvailable();
+        if (jvs != null) {
+            try {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("violations", jvs.getAllViolations());
+            } catch (java.sql.SQLException ex) {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("violations", List.of());
+                model.addAttribute("errorMessage", "Unable to load violations.");
+            }
+            model.addAttribute("fineStatuses", FineStatus.values());
+            return "admin/violations";
+        }
         model.addAttribute("violations", inspectionService.getAllViolations());
         model.addAttribute("fineStatuses", FineStatus.values());
         return "admin/violations";
     }
 
     @PostMapping("/violations/{id}/fine-status")
+    @PreAuthorize("hasRole('ADMIN')")
     public String updateFineStatus(@PathVariable Long id,
                                    @RequestParam("fineStatus") FineStatus fineStatus,
+                                   @AuthenticationPrincipal CustomUserDetails adminUser,
                                    RedirectAttributes redirectAttributes) {
+        JdbcViolationService jvs = violationServiceProvider.getIfAvailable();
+        if (jvs != null) {
+            try {
+                jvs.updateFineStatus(id, fineStatus, adminUser.getUserId().intValue());
+                redirectAttributes.addFlashAttribute("successMessage",
+                        "Violation #" + id + " fine status updated to " + fineStatus.getDisplayName() + ".");
+            } catch (BusinessRuleException | com.municipality.vendorpermit.exception.ResourceNotFoundException | java.sql.SQLException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            }
+            return "redirect:/admin/violations";
+        }
         inspectionService.updateFineStatus(id, fineStatus);
         redirectAttributes.addFlashAttribute("successMessage",
                 "Violation #" + id + " fine status updated to " + fineStatus.getDisplayName() + ".");
@@ -366,17 +581,48 @@ public class AdminController {
 
     @GetMapping("/complaints")
     public String listComplaints(Model model) {
+        JdbcComplaintService jcs = complaintServiceProvider.getIfAvailable();
+        if (jcs != null) {
+            try {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("complaints", jcs.getAllComplaints());
+            } catch (java.sql.SQLException ex) {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("complaints", List.of());
+                model.addAttribute("errorMessage", "Unable to load complaints.");
+            }
+            model.addAttribute("complaintStatuses", ComplaintStatus.values());
+            return "admin/complaints";
+        }
         model.addAttribute("complaints", complaintService.getAllComplaints());
         model.addAttribute("complaintStatuses", ComplaintStatus.values());
         return "admin/complaints";
     }
 
     @PostMapping("/complaints/{id}/update")
+    @PreAuthorize("hasRole('ADMIN')")
     public String updateComplaint(@PathVariable Long id,
-                                  @RequestParam("status") ComplaintStatus status,
+                                  @RequestParam("status") String statusRaw,
                                   @RequestParam(value = "adminResponse", required = false) String adminResponse,
                                   @AuthenticationPrincipal CustomUserDetails adminUser,
                                   RedirectAttributes redirectAttributes) {
+        ComplaintStatus status;
+        try {
+            status = ComplaintStatus.valueOf(statusRaw.trim().toUpperCase());
+        } catch (IllegalArgumentException | NullPointerException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Invalid complaint status: " + statusRaw);
+            return "redirect:/admin/complaints";
+        }
+        JdbcComplaintService jcs = complaintServiceProvider.getIfAvailable();
+        if (jcs != null) {
+            try {
+                jcs.updateComplaint(id, status, adminResponse, adminUser.getUserId().intValue());
+                redirectAttributes.addFlashAttribute("successMessage", "Complaint/Appeal #" + id + " updated.");
+            } catch (BusinessRuleException | com.municipality.vendorpermit.exception.ResourceNotFoundException | java.sql.SQLException ex) {
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            }
+            return "redirect:/admin/complaints";
+        }
         complaintService.updateComplaint(id, status, adminResponse, adminUser.getUser());
         redirectAttributes.addFlashAttribute("successMessage", "Complaint/Appeal #" + id + " updated.");
         return "redirect:/admin/complaints";
@@ -384,6 +630,22 @@ public class AdminController {
 
     @GetMapping("/reports")
     public String reports(Model model) {
+        JdbcReportQueryService rqs = reportQueryProvider.getIfAvailable();
+        if (rqs != null) {
+            try {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("stats", rqs.getAdminDashboardStats());
+                model.addAttribute("zoneRows", rqs.getZoneReportRows());
+                model.addAttribute("categoryRows", rqs.getCategoryReportRows());
+            } catch (java.sql.SQLException ex) {
+                model.addAttribute("mysqlMode", true);
+                model.addAttribute("stats", Map.of());
+                model.addAttribute("zoneRows", List.of());
+                model.addAttribute("categoryRows", List.of());
+                model.addAttribute("errorMessage", "Unable to load municipal reports.");
+            }
+            return "admin/reports";
+        }
         model.addAttribute("stats", reportService.getAdminDashboardStats());
         model.addAttribute("zoneRows", reportService.getZoneReportRows());
         model.addAttribute("categoryRows", reportService.getCategoryReportRows());

@@ -17,8 +17,10 @@ import com.svp.model.DrawResult;
 import com.svp.model.Shift;
 import com.svp.service.DrawService;
 import com.svp.util.Db;
+import com.svp.util.TestDbGuard;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -31,6 +33,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(TestDbGuard.class)
 class DrawServiceIntegrationTest {
 
     private int createTestVendor(

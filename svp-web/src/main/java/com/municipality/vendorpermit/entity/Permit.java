@@ -61,6 +61,15 @@ public class Permit {
     @Column(length = 400)
     private String revocationReason;
 
+    @Transient
+    private String shift;
+
+    @Transient
+    private String rawSlotNo;
+
+    @Transient
+    private String rawStatus;
+
     public Permit() {
     }
 
@@ -91,6 +100,30 @@ public class Permit {
     @Transient
     public boolean hasSpotCoordinates() {
         return spotLatitude != null && spotLongitude != null;
+    }
+
+    public String getShift() {
+        return shift;
+    }
+
+    public void setShift(String shift) {
+        this.shift = shift;
+    }
+
+    public String getRawSlotNo() {
+        return rawSlotNo;
+    }
+
+    public void setRawSlotNo(String rawSlotNo) {
+        this.rawSlotNo = rawSlotNo;
+    }
+
+    public String getRawStatus() {
+        return rawStatus;
+    }
+
+    public void setRawStatus(String rawStatus) {
+        this.rawStatus = rawStatus;
     }
 
     public Long getId() {

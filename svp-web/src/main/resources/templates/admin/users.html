@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Manage Users & Roles')}"></head>
+<head th:replace="~{fragments/layout :: head(#{admin.users.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main class="container">
     <div class="page-header">
         <div>
-            <h1>User &amp; Role Management</h1>
-            <p class="page-subtitle">Promote users to Admin, Inspector, or Volunteer, or demote back to Vendor. Last active Admin is protected.</p>
+            <h1 th:text="#{admin.users.heading}">User &amp; Role Management</h1>
+            <p class="page-subtitle" th:text="#{admin.users.subtitle}">Promote users to Admin, Inspector, or Volunteer, or demote back to Vendor. Last active Admin is protected.</p>
         </div>
         <form th:action="@{/admin/users}" method="get" class="inline-form">
             <input type="text" name="q" th:value="${query}" class="form-control" placeholder="Search name, mobile, email..."/>

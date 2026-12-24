@@ -1,10 +1,64 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Digital Permit Card')}"></head>
+<head th:replace="~{fragments/layout :: head(#{vendor.permit.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
-<main class="container">
+<main th:if="${mysqlMode}" class="container">
+    <div class="page-header no-print">
+        <div>
+            <h1 th:text="#{vendor.permit.heading}">Digital Vending Permit</h1>
+            <p class="page-subtitle" th:text="#{vendor.permit.subtitle}">Official authorization is issued only once an allocated permit is ACTIVE.</p>
+        </div>
+        <div class="inline-form">
+            <a th:if="${activePermit != null}" th:href="@{'/permits/certificate/' + ${vendor.vendorCode}}"
+               class="btn btn-success" th:text="#{permit.downloadPdf}">Download Certificate (PDF)</a>
+            <a th:href="@{'/verify/' + ${vendor.vendorCode}}" class="btn btn-outline" th:text="#{permit.verifyPublic}">Public Verification Page</a>
+        </div>
+    </div>
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+    <div th:if="${reservedPermit != null and activePermit == null}" class="alert alert-warning">
+        <span th:text="#{vendor.permit.reservedAlert}">Your allocated slot is currently RESERVED awaiting Administrator approval. Certificates are not available until activated.</span>
+        (<strong th:text="${@mapUtil.localizedZoneName(reservedPermit.zoneName, #locale) + ' ' + reservedPermit.slotNo + ' (' + @mapUtil.localizedShift(reservedPermit.shift, #locale) + ')'}">Slot</strong>)
+    </div>
+    <section class="card">
+        <h2 class="card-title" th:text="#{vendor.permit.history}">Permit History</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{vendor.permit.col.number}">Permit #</th>
+                    <th th:text="#{vendor.permit.col.zoneSlot}">Zone &amp; Slot</th>
+                    <th th:text="#{vendor.permit.col.shift}">Shift</th>
+                    <th th:text="#{vendor.permit.col.term}">Term</th>
+                    <th th:text="#{vendor.permit.col.status}">Status</th>
+                    <th th:text="#{vendor.permit.col.actions}">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(permitHistory)}">
+                    <td colspan="6" class="muted" th:text="#{vendor.permit.empty}">No permits recorded yet.</td>
+                </tr>
+                <tr th:each="p : ${permitHistory}">
+                    <td th:text="${p.permitNumber != null ? p.permitNumber : #messages.msg('vendor.permit.pendingActivation')}">-</td>
+                    <td th:text="${@mapUtil.localizedZoneName(p.zoneName, #locale) + ' - ' + p.slotNo}">Zone/Slot</td>
+                    <td th:text="${@mapUtil.localizedShift(p.shift, #locale)}">MORNING</td>
+                    <td th:text="${p.startDate + ' ' + #messages.msg('verify.to') + ' ' + p.endDate}">Dates</td>
+                    <td><span class="badge" th:text="${@mapUtil.localizedStatus(p.status, #locale)}">ACTIVE</span></td>
+                    <td>
+                        <form th:if="${p.status == 'ACTIVE' or p.status == 'RESERVED'}"
+                              th:action="@{/vendor/permit/{id}/surrender(id=${p.permitId})}" method="post">
+                            <button type="submit" class="btn btn-danger btn-sm" th:text="#{vendor.permit.surrender}">Cancel / Surrender</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<main th:unless="${mysqlMode}" class="container">
     <div class="page-header no-print">
         <div>
             <h1>Digital Vending Permit &amp; Stall Certificate</h1>

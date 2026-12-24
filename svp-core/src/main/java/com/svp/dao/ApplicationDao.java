@@ -199,6 +199,54 @@ public final class ApplicationDao {
             }
         }
     }
+    /** Updates optional web submission metadata on an existing application row. */
+    public static void updateSubmissionDetails(
+            Connection c,
+            long appId,
+            String stallDetails,
+            String docName,
+            String docContentType,
+            byte[] docData) throws SQLException {
+
+        String sql = """
+                UPDATE application
+                SET stall_details = ?,
+                    document_original_name = ?,
+                    document_content_type = ?,
+                    document_data = ?
+                WHERE app_id = ?
+                """;
+
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            if (stallDetails == null) {
+                ps.setNull(1, java.sql.Types.VARCHAR);
+            } else {
+                ps.setString(1, stallDetails);
+            }
+            if (docName == null) {
+                ps.setNull(2, java.sql.Types.VARCHAR);
+            } else {
+                ps.setString(2, docName);
+            }
+            if (docContentType == null) {
+                ps.setNull(3, java.sql.Types.VARCHAR);
+            } else {
+                ps.setString(3, docContentType);
+            }
+            if (docData == null || docData.length == 0) {
+                ps.setNull(4, java.sql.Types.LONGVARBINARY);
+            } else {
+                ps.setBytes(4, docData);
+            }
+            ps.setLong(5, appId);
+
+            int updated = ps.executeUpdate();
+            if (updated != 1) {
+                throw new SQLException("Application not found for submission details update: " + appId);
+            }
+        }
+    }
+
     public static boolean hasApplication(
         Connection c, int vendorId, int windowId)
         throws SQLException {

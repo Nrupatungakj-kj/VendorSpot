@@ -1,25 +1,25 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Manage Microzones')}"></head>
+<head th:replace="~{fragments/layout :: head(#{admin.zones.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main class="container">
     <div class="page-header">
         <div>
-            <h1>Microzone Management (CRUD)</h1>
-            <p class="page-subtitle">Set coordinates directly or paste any Google Maps URL (parsed automatically in Java).</p>
+            <h1 th:text="#{admin.zones.heading}">Microzone Management (CRUD)</h1>
+            <p class="page-subtitle" th:text="#{admin.zones.subtitle}">Set coordinates directly or paste any Google Maps URL (parsed automatically in Java).</p>
         </div>
         <div class="inline-form">
-            <a th:href="@{/zones/map}" class="btn btn-outline">Public Zones Map</a>
-            <a th:href="@{/admin/dashboard}" class="btn btn-outline">Dashboard</a>
+            <a th:href="@{/zones/map}" class="btn btn-outline" th:text="#{zones.viewMap}">Public Zones Map</a>
+            <a th:href="@{/admin/dashboard}" class="btn btn-outline" th:text="#{nav.dashboard}">Dashboard</a>
         </div>
     </div>
 
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <section class="card">
-        <h2 class="card-title">Create New Microzone</h2>
+        <h2 class="card-title" th:text="#{admin.zones.createBtn}">Create New Microzone</h2>
         <form th:action="@{/admin/zones}" th:object="${zoneForm}" method="post">
             <div class="form-grid">
                 <div class="form-group">

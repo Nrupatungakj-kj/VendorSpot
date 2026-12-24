@@ -1,0 +1,196 @@
+{
+  "is_synthetic_benchmark": true,
+  "dataset_records": 2400,
+  "train_records": 1920,
+  "test_records": 480,
+  "demand_features": [
+    "zone_id",
+    "area_type",
+    "shift",
+    "day_of_week",
+    "category",
+    "weather",
+    "is_weekend",
+    "local_event",
+    "footfall_proxy",
+    "estimated_demand_signal"
+  ],
+  "excluded_competition_features": [
+    "active_vendors",
+    "pending_applications",
+    "available_slots",
+    "category_concentration",
+    "competition_ratio",
+    "competition_level",
+    "opportunity_score",
+    "opportunity_level"
+  ],
+  "class_distribution": {
+    "MEDIUM": 1562,
+    "HIGH": 439,
+    "LOW": 399
+  },
+  "zone_distribution": {
+    "1": 400,
+    "2": 400,
+    "3": 400,
+    "4": 400,
+    "5": 400,
+    "6": 400
+  },
+  "baseline_global_mean": {
+    "mae": 12.703,
+    "rmse": 16.075,
+    "r2": -0.0,
+    "level_accuracy": 0.65,
+    "level_macro_f1": 0.263
+  },
+  "baseline_area_type_mean": {
+    "mae": 11.304,
+    "rmse": 14.437,
+    "r2": 0.193,
+    "level_accuracy": 0.65,
+    "level_macro_f1": 0.263
+  },
+  "random_forest": {
+    "mae": 7.158,
+    "rmse": 8.943,
+    "r2": 0.69,
+    "level_accuracy": 0.733,
+    "level_macro_f1": 0.637
+  },
+  "feature_importance_grouped": {
+    "footfall_proxy": 0.3645,
+    "weather": 0.2987,
+    "category": 0.096,
+    "estimated_demand_signal": 0.0699,
+    "area_type": 0.0605,
+    "shift": 0.0269,
+    "is_weekend": 0.0261,
+    "zone_id": 0.0259,
+    "day_of_week": 0.0255,
+    "local_event": 0.006
+  },
+  "permutation_importance_mae": [
+    {
+      "feature": "weather",
+      "mean_mae_increase": 3.2229,
+      "std": 0.2629
+    },
+    {
+      "feature": "footfall_proxy",
+      "mean_mae_increase": 2.62,
+      "std": 0.1847
+    },
+    {
+      "feature": "category",
+      "mean_mae_increase": 1.8455,
+      "std": 0.1653
+    },
+    {
+      "feature": "area_type",
+      "mean_mae_increase": 1.2082,
+      "std": 0.1186
+    },
+    {
+      "feature": "shift",
+      "mean_mae_increase": 0.5254,
+      "std": 0.0693
+    },
+    {
+      "feature": "zone_id",
+      "mean_mae_increase": 0.1434,
+      "std": 0.0383
+    },
+    {
+      "feature": "is_weekend",
+      "mean_mae_increase": 0.0258,
+      "std": 0.0617
+    },
+    {
+      "feature": "local_event",
+      "mean_mae_increase": 0.0229,
+      "std": 0.0186
+    },
+    {
+      "feature": "estimated_demand_signal",
+      "mean_mae_increase": 0.0095,
+      "std": 0.0573
+    },
+    {
+      "feature": "day_of_week",
+      "mean_mae_increase": -0.0648,
+      "std": 0.0286
+    }
+  ],
+  "leave_one_zone_out": {
+    "features_used": [
+      "area_type",
+      "shift",
+      "day_of_week",
+      "category",
+      "weather",
+      "is_weekend",
+      "local_event",
+      "footfall_proxy",
+      "estimated_demand_signal"
+    ],
+    "per_zone": [
+      {
+        "zone_id": 1,
+        "area_type": "MARKET",
+        "test_records": 400,
+        "mae": 6.729,
+        "rmse": 8.438,
+        "r2": 0.632
+      },
+      {
+        "zone_id": 2,
+        "area_type": "BUS_STAND",
+        "test_records": 400,
+        "mae": 7.437,
+        "rmse": 9.297,
+        "r2": 0.524
+      },
+      {
+        "zone_id": 3,
+        "area_type": "PARK",
+        "test_records": 400,
+        "mae": 8.442,
+        "rmse": 10.49,
+        "r2": 0.503
+      },
+      {
+        "zone_id": 4,
+        "area_type": "SCHOOL",
+        "test_records": 400,
+        "mae": 10.794,
+        "rmse": 13.023,
+        "r2": 0.326
+      },
+      {
+        "zone_id": 5,
+        "area_type": "MARKET",
+        "test_records": 400,
+        "mae": 7.045,
+        "rmse": 8.698,
+        "r2": 0.61
+      },
+      {
+        "zone_id": 6,
+        "area_type": "MARKET",
+        "test_records": 400,
+        "mae": 7.223,
+        "rmse": 8.908,
+        "r2": 0.614
+      }
+    ],
+    "aggregate": {
+      "overall_mae": 7.945,
+      "overall_rmse": 9.936,
+      "overall_r2": 0.608,
+      "mean_zone_mae": 7.945,
+      "mean_zone_rmse": 9.809
+    }
+  }
+}

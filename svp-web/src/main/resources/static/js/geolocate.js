@@ -4,20 +4,30 @@
     var latInput = document.getElementById("latitude");
     var lonInput = document.getElementById("longitude");
     if (!btn || !status || !latInput || !lonInput) return;
+
+    var msgUnavailable = status.getAttribute("data-msg-unavailable")
+        || "Location detection is unavailable. Please select your locality and landmark below.";
+    var msgDetecting = status.getAttribute("data-msg-detecting")
+        || "Detecting your location...";
+    var msgDetected = status.getAttribute("data-msg-detected")
+        || "Detected coordinates:";
+    var msgDenied = status.getAttribute("data-msg-denied")
+        || "Location permission denied or failed. Please pick your locality and landmark below.";
+
     btn.addEventListener("click", function () {
         if (!navigator.geolocation) {
-            status.textContent = "Location detection is unavailable. Please select your area and landmark below.";
+            status.textContent = msgUnavailable;
             return;
         }
-        status.textContent = "Detecting your location...";
+        status.textContent = msgDetecting;
         navigator.geolocation.getCurrentPosition(
             function (pos) {
                 latInput.value = pos.coords.latitude.toFixed(6);
                 lonInput.value = pos.coords.longitude.toFixed(6);
-                status.textContent = "Detected coordinates: " + latInput.value + ", " + lonInput.value;
+                status.textContent = msgDetected + " " + latInput.value + ", " + lonInput.value;
             },
             function () {
-                status.textContent = "Location permission denied or failed. Please pick your area and landmark below.";
+                status.textContent = msgDenied;
             },
             { enableHighAccuracy: true, timeout: 10000 }
         );

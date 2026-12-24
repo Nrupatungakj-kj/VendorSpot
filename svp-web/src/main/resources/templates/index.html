@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-<head th:replace="~{fragments/layout :: head('Home')}"></head>
+<head th:replace="~{fragments/layout :: head(#{home.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
@@ -22,59 +22,56 @@
 
     <section class="grid-4">
         <div class="stat-card">
-            <div class="stat-label">Registered Vendors</div>
+            <div class="stat-label" th:text="#{home.stats.vendors}">Registered Vendors</div>
             <div class="stat-value" th:text="${stats.totalVendors}">0</div>
-            <div class="stat-note">Verified &amp; peer-vouched profiles</div>
         </div>
         <div class="stat-card accent">
-            <div class="stat-label">Active Permits</div>
+            <div class="stat-label" th:text="#{home.stats.permits}">Active Permits</div>
             <div class="stat-value" th:text="${stats.activePermits}">0</div>
-            <div class="stat-note" th:text="'Of ' + ${stats.totalCapacity} + ' total zone spots'">0 spots</div>
+            <div class="stat-note" th:text="${stats.totalCapacity} + ' ' + #{home.stats.slots}">0 spots</div>
         </div>
         <div class="stat-card warning">
-            <div class="stat-label">Pending &amp; Waitlisted</div>
-            <div class="stat-value" th:text="${stats.pendingApps + stats.waitlistedApps}">0</div>
-            <div class="stat-note" th:text="${stats.pendingApps} + ' pending / ' + ${stats.waitlistedApps} + ' waitlisted'">Queue</div>
+            <div class="stat-label" th:text="#{home.stats.zones}">Active Micro-Zones</div>
+            <div class="stat-value" th:text="${#lists.size(zones)}">0</div>
         </div>
         <div class="stat-card success">
-            <div class="stat-label">Overall Occupancy</div>
+            <div class="stat-label" th:text="#{home.stats.slots}">Vending Slots</div>
             <div class="stat-value" th:text="${stats.occupancyPercent} + '%'">0%</div>
-            <div class="stat-note">Real-time microzone utilization</div>
         </div>
     </section>
 
     <section class="card">
         <div class="card-title">
-            <span>Active Municipal Microzones</span>
+            <span th:text="#{zones.title}">Active Municipal Microzones</span>
             <div class="inline-form">
-                <a th:href="@{/zones/map}" class="btn btn-primary btn-sm">Open Zones Map</a>
-                <a th:href="@{/zones}" class="btn btn-outline btn-sm">View All Microzones</a>
+                <a th:href="@{/zones/map}" class="btn btn-primary btn-sm" th:text="#{home.hero.map}">Open Zones Map</a>
+                <a th:href="@{/zones}" class="btn btn-outline btn-sm" th:text="#{home.hero.zones}">View All Microzones</a>
             </div>
         </div>
         <div class="table-wrap">
             <table>
                 <thead>
                 <tr>
-                    <th>Code</th>
-                    <th>Microzone Name</th>
-                    <th>Area &amp; Landmark</th>
-                    <th>Allowed Categories</th>
-                    <th>Occupancy</th>
+                    <th th:text="#{zones.code}">Code</th>
+                    <th th:text="#{zones.name}">Microzone Name</th>
+                    <th th:text="#{zones.area}">Area &amp; Landmark</th>
+                    <th th:text="#{zones.categories}">Allowed Categories</th>
+                    <th th:text="#{zones.slots}">Occupancy</th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr th:if="${#lists.isEmpty(zones)}">
-                    <td colspan="5" class="muted">No active microzones configured yet.</td>
+                    <td colspan="5" class="muted" th:text="#{zones.empty}">No active microzones configured yet.</td>
                 </tr>
                 <tr th:each="zone : ${zones}">
                     <td><strong th:text="${zone.code}">MZ-01</strong></td>
                     <td>
-                        <strong th:text="${zone.name}">Zone Name</strong><br/>
-                        <a th:if="${zone.hasCoordinates()}" th:href="@{/zones/map(zoneId=${zone.id})}" class="muted">View on map</a>
+                        <strong th:text="${@mapUtil.localizedZoneName(zone.name, #locale)}">Zone Name</strong><br/>
+                        <a th:if="${zone.hasCoordinates()}" th:href="@{/zones/map(zoneId=${zone.id})}" class="muted" th:text="#{home.hero.map}">View on map</a>
                     </td>
                     <td>
-                        <span th:text="${zone.area}">Area</span><br/>
-                        <span class="muted" th:if="${zone.landmark}" th:text="${zone.landmark}">Landmark</span>
+                        <span th:text="${@mapUtil.localizedZoneArea(zone.area, #locale)}">Area</span><br/>
+                        <span class="muted" th:if="${zone.landmark}" th:text="${@mapUtil.localizedZoneLandmark(zone.landmark, #locale)}">Landmark</span>
                     </td>
                     <td>
                         <span th:each="cat : ${zone.allowedCategories}"
@@ -84,8 +81,8 @@
                     </td>
                     <td>
                         <span th:with="occ=${occupancyMap[zone.id] ?: 0}"
-                              th:text="${occ} + ' / ' + ${zone.capacity} + ' spots'">0 / 10</span>
-                        <span th:if="${(occupancyMap[zone.id] ?: 0) >= zone.capacity}" class="badge badge-warning">Full (Waitlist Open)</span>
+                              th:text="${occ} + ' / ' + ${zone.capacity}">0 / 10</span>
+                        <span th:if="${(occupancyMap[zone.id] ?: 0) >= zone.capacity}" class="badge badge-warning" th:text="#{map.occupied}">Full</span>
                     </td>
                 </tr>
                 </tbody>

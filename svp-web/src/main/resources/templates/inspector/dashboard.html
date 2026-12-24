@@ -1,22 +1,41 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Inspector Verification & Violations')}"></head>
+<head th:replace="~{fragments/layout :: head(#{insp.dash.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main class="container">
     <div class="page-header">
         <div>
-            <h1>Field Inspector Verification Portal</h1>
-            <p class="page-subtitle">Search any vendor by permit number, verify validity &amp; microzone match, download PDF certificates, and record violations.</p>
+            <h1 th:text="#{insp.dash.heading}">Field Inspector Verification Portal</h1>
+            <p class="page-subtitle" th:text="#{insp.dash.subtitle}">Search any vendor by permit number, verify validity &amp; microzone match, download PDF certificates, and record violations.</p>
         </div>
-        <a th:href="@{/assisted/register(reset=true)}" class="btn btn-accent">Assisted Vendor Registration</a>
+        <div class="inline-form">
+            <a th:href="@{/inspector/verification}" class="btn btn-primary" th:text="#{insp.dash.verifyQueue}">Verification Queue</a>
+            <a th:href="@{/assisted/register(reset=true)}" class="btn btn-accent" th:text="#{nav.assisted}">Assisted Vendor Registration</a>
+        </div>
     </div>
 
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
     <section class="card">
-        <h2 class="card-title">Search Vendor by Permit Number</h2>
+        <div class="card-title">
+            <span>Search Vendor by Permit Number</span>
+            <button type="button" id="startQrScanBtn" class="btn btn-accent btn-sm" th:text="#{insp.scanner.btn}">Scan QR Code</button>
+        </div>
+
+        <div id="qrScannerBox" style="display:none; margin-bottom:1rem; padding:1rem; border:2px dashed #0d9488; border-radius:10px; background:#f8fafc;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
+                <p id="qrScannerMsg" class="muted" style="margin:0;" th:text="#{insp.scanner.instructions}">Point the rear camera at the vendor's permit QR code inside the frame.</p>
+                <button type="button" id="stopQrScanBtn" class="btn btn-outline btn-sm" th:text="#{insp.scanner.stop}">Stop Camera</button>
+            </div>
+            <div style="position:relative; max-width:360px; margin:0 auto; border-radius:8px; overflow:hidden; background:#0f172a;">
+                <video id="qrVideo" playsinline muted style="width:100%; display:block;"></video>
+                <div style="position:absolute; inset:18%; border:3px solid #14b8a6; border-radius:8px; pointer-events:none;"></div>
+            </div>
+        </div>
+        <div id="qrScannerError" class="alert alert-warning" style="display:none;"></div>
+
         <form th:action="@{/inspector/dashboard}" method="get" class="form-grid">
             <div class="form-group">
                 <label for="permitNumber">Permit Number *</label>
@@ -37,6 +56,93 @@
                 <button type="submit" class="btn btn-primary" style="width:100%;">Verify Permit &amp; Zone</button>
             </div>
         </form>
+        <script th:inline="javascript">
+            (function () {
+                var startBtn = document.getElementById('startQrScanBtn');
+                var stopBtn = document.getElementById('stopQrScanBtn');
+                var box = document.getElementById('qrScannerBox');
+                var errBox = document.getElementById('qrScannerError');
+                var video = document.getElementById('qrVideo');
+                var msgUnsupported = /*[[#{insp.scanner.unsupported}]]*/ 'Camera QR scanning is not supported in this browser.';
+                var msgDenied = /*[[#{insp.scanner.denied}]]*/ 'Camera permission was denied or unavailable.';
+                var msgDetected = /*[[#{insp.scanner.detected}]]*/ 'QR code detected.';
+                var activeStream = null;
+                var scanTimer = null;
+
+                function stopScanner() {
+                    if (scanTimer) {
+                        clearInterval(scanTimer);
+                        scanTimer = null;
+                    }
+                    if (activeStream) {
+                        activeStream.getTracks().forEach(function (t) { t.stop(); });
+                        activeStream = null;
+                    }
+                    if (video) {
+                        video.srcObject = null;
+                    }
+                    if (box) {
+                        box.style.display = 'none';
+                    }
+                }
+
+                function handleQrValue(rawValue) {
+                    if (!rawValue) return;
+                    stopScanner();
+                    errBox.style.display = 'none';
+                    try {
+                        var parsed = new URL(rawValue, window.location.origin);
+                        if (parsed.pathname && parsed.pathname.indexOf('/verify/') === 0) {
+                            window.location.href = parsed.pathname + parsed.search;
+                            return;
+                        }
+                    } catch (e) {}
+                    var permitInput = document.getElementById('permitNumber');
+                    if (permitInput) {
+                        permitInput.value = rawValue.trim();
+                        permitInput.form.submit();
+                    }
+                }
+
+                if (startBtn) {
+                    startBtn.addEventListener('click', function () {
+                        errBox.style.display = 'none';
+                        if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                            errBox.textContent = msgUnsupported;
+                            errBox.style.display = 'block';
+                            return;
+                        }
+                        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } })
+                            .then(function (stream) {
+                                activeStream = stream;
+                                video.srcObject = stream;
+                                video.play();
+                                box.style.display = 'block';
+                                var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                                scanTimer = setInterval(function () {
+                                    if (video.readyState >= 2) {
+                                        detector.detect(video).then(function (codes) {
+                                            if (codes && codes.length > 0 && codes[0].rawValue) {
+                                                document.getElementById('qrScannerMsg').textContent = msgDetected;
+                                                handleQrValue(codes[0].rawValue);
+                                            }
+                                        }).catch(function () {});
+                                    }
+                                }, 350);
+                            })
+                            .catch(function () {
+                                errBox.textContent = msgDenied;
+                                errBox.style.display = 'block';
+                            });
+                    });
+                }
+                if (stopBtn) {
+                    stopBtn.addEventListener('click', stopScanner);
+                }
+                window.addEventListener('pagehide', stopScanner);
+                window.addEventListener('beforeunload', stopScanner);
+            })();
+        </script>
     </section>
 
     <section th:if="${lookupResult != null}" class="card">

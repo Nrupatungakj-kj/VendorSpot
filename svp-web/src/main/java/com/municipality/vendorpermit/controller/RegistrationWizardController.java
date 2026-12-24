@@ -1,14 +1,18 @@
 package com.municipality.vendorpermit.controller;
 
 import com.municipality.vendorpermit.dto.VendorRegistrationDto;
+import com.municipality.vendorpermit.entity.User;
 import com.municipality.vendorpermit.entity.Vendor;
 import com.municipality.vendorpermit.entity.enums.VendorCategory;
 import com.municipality.vendorpermit.exception.BusinessRuleException;
 import com.municipality.vendorpermit.security.CustomUserDetails;
 import com.municipality.vendorpermit.service.AuthService;
 import com.municipality.vendorpermit.service.FileStorageService;
+import com.municipality.vendorpermit.service.JdbcRegistrationService;
+import com.municipality.vendorpermit.service.JdbcReportQueryService;
 import com.municipality.vendorpermit.service.MicrozoneService;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -19,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.sql.SQLException;
 import java.util.List;
 
 @Controller
@@ -27,34 +32,47 @@ public class RegistrationWizardController {
     private static final String SELF_WIZARD_ATTR = "selfRegistrationWizard";
     private static final String ASSISTED_WIZARD_ATTR = "assistedRegistrationWizard";
 
-    private static final List<String> DEFAULT_WARDS = List.of(
-            "Ward 1 - Railway Station & Forecourt",
-            "Ward 2 - Riverfront & Waterfront Walk",
-            "Ward 3 - Civic Park & Green Market",
-            "Ward 4 - Central Bus Stand & Market",
-            "Ward 5 - Old Town & Heritage Bazaar"
+    public record OptionItem(String value, String labelKey) {}
+
+    private static final List<OptionItem> WARD_OPTIONS = List.of(
+            new OptionItem("KR Market / Avenue Road", "reg.locality.krm"),
+            new OptionItem("Majestic / Subhash Nagar", "reg.locality.maj"),
+            new OptionItem("Basavanagudi / Bull Temple Road", "reg.locality.bsv"),
+            new OptionItem("Gandhi Bazaar", "reg.locality.gnb"),
+            new OptionItem("Jayanagar 4th Block", "reg.locality.jyn"),
+            new OptionItem("Other Bengaluru locality", "reg.locality.other")
     );
 
-    private static final List<String> DEFAULT_LANDMARKS = List.of(
-            "Main Railway Gate",
-            "Central Bus Terminal",
-            "City Hospital Entrance",
-            "Municipal Park Gate",
-            "Old Clock Tower",
-            "Riverfront Promenade",
-            "Main Vegetable Market"
+    private static final List<OptionItem> LANDMARK_OPTIONS = List.of(
+            new OptionItem("KR Market Main Building", "reg.landmark.krm"),
+            new OptionItem("Kempegowda Bus Station (KBS)", "reg.landmark.kbs"),
+            new OptionItem("Bugle Rock Park", "reg.landmark.bugle"),
+            new OptionItem("Dodda Basavana Gudi", "reg.landmark.bull"),
+            new OptionItem("Gandhi Bazaar Main Road", "reg.landmark.gnb"),
+            new OptionItem("Jayanagar 4th Block Shopping Complex", "reg.landmark.jyn"),
+            new OptionItem("Other landmark", "reg.landmark.other")
     );
+
+    private static final List<String> DEFAULT_WARDS = WARD_OPTIONS.stream().map(OptionItem::value).toList();
+
+    private static final List<String> DEFAULT_LANDMARKS = LANDMARK_OPTIONS.stream().map(OptionItem::value).toList();
 
     private final AuthService authService;
+    private final ObjectProvider<JdbcRegistrationService> jdbcRegistrationServiceProvider;
     private final FileStorageService fileStorageService;
     private final MicrozoneService microzoneService;
+    private final ObjectProvider<JdbcReportQueryService> reportQueryProvider;
 
     public RegistrationWizardController(AuthService authService,
+                                        ObjectProvider<JdbcRegistrationService> jdbcRegistrationServiceProvider,
                                         FileStorageService fileStorageService,
-                                        MicrozoneService microzoneService) {
+                                        MicrozoneService microzoneService,
+                                        ObjectProvider<JdbcReportQueryService> reportQueryProvider) {
         this.authService = authService;
+        this.jdbcRegistrationServiceProvider = jdbcRegistrationServiceProvider;
         this.fileStorageService = fileStorageService;
         this.microzoneService = microzoneService;
+        this.reportQueryProvider = reportQueryProvider;
     }
 
     @GetMapping("/register")
@@ -84,6 +102,7 @@ public class RegistrationWizardController {
                                  @RequestParam(value = "latitude", required = false) Double latitude,
                                  @RequestParam(value = "longitude", required = false) Double longitude,
                                  @RequestParam(value = "ward", required = false) String ward,
+                                 @RequestParam(value = "customWard", required = false) String customWard,
                                  @RequestParam(value = "landmark", required = false) String landmark,
                                  @RequestParam(value = "customLandmark", required = false) String customLandmark,
                                  @RequestParam(value = "residentialAddress", required = false) String residentialAddress,
@@ -93,7 +112,7 @@ public class RegistrationWizardController {
                                  RedirectAttributes redirectAttributes) {
         return processStep(step, false, SELF_WIZARD_ATTR, null,
                 name, idNumber, phone, pin, confirmPin, email, photo, category,
-                latitude, longitude, ward, landmark, customLandmark, residentialAddress, businessName,
+                latitude, longitude, ward, customWard, landmark, customLandmark, residentialAddress, businessName,
                 session, model, redirectAttributes);
     }
 
@@ -125,6 +144,7 @@ public class RegistrationWizardController {
                                      @RequestParam(value = "latitude", required = false) Double latitude,
                                      @RequestParam(value = "longitude", required = false) Double longitude,
                                      @RequestParam(value = "ward", required = false) String ward,
+                                     @RequestParam(value = "customWard", required = false) String customWard,
                                      @RequestParam(value = "landmark", required = false) String landmark,
                                      @RequestParam(value = "customLandmark", required = false) String customLandmark,
                                      @RequestParam(value = "residentialAddress", required = false) String residentialAddress,
@@ -134,7 +154,7 @@ public class RegistrationWizardController {
                                      RedirectAttributes redirectAttributes) {
         return processStep(step, true, ASSISTED_WIZARD_ATTR, staffUser,
                 name, idNumber, phone, pin, confirmPin, email, photo, category,
-                latitude, longitude, ward, landmark, customLandmark, residentialAddress, businessName,
+                latitude, longitude, ward, customWard, landmark, customLandmark, residentialAddress, businessName,
                 session, model, redirectAttributes);
     }
 
@@ -148,7 +168,7 @@ public class RegistrationWizardController {
     private String processStep(int step, boolean assistedMode, String attr, CustomUserDetails staffUser,
                                String name, String idNumber, String phone, String pin, String confirmPin,
                                String email, MultipartFile photo, VendorCategory category,
-                               Double latitude, Double longitude, String ward, String landmark,
+                               Double latitude, Double longitude, String ward, String customWard, String landmark,
                                String customLandmark, String residentialAddress, String businessName,
                                HttpSession session, Model model, RedirectAttributes redirectAttributes) {
         String basePrefix = assistedMode ? "/assisted" : "/register";
@@ -204,17 +224,26 @@ public class RegistrationWizardController {
                 case 5 -> {
                     dto.setLatitude(latitude);
                     dto.setLongitude(longitude);
-                    dto.setWard(ward != null && !ward.isBlank() ? ward.trim() : null);
+                    String chosenWard = (customWard != null && !customWard.isBlank())
+                            ? customWard.trim()
+                            : (ward != null && !ward.isBlank() && !"Other Bengaluru locality".equals(ward.trim())
+                                    ? ward.trim() : null);
+                    dto.setWard(chosenWard);
                     String chosenLandmark = (customLandmark != null && !customLandmark.isBlank())
-                            ? customLandmark.trim() : (landmark != null && !landmark.isBlank() ? landmark.trim() : null);
+                            ? customLandmark.trim()
+                            : (landmark != null && !landmark.isBlank() && !"Other landmark".equals(landmark.trim())
+                                    ? landmark.trim() : null);
                     dto.setLandmark(chosenLandmark);
                     dto.setResidentialAddress(residentialAddress != null && !residentialAddress.isBlank()
                             ? residentialAddress.trim() : null);
                     dto.setBusinessName(businessName != null && !businessName.isBlank()
                             ? businessName.trim() : null);
 
-                    Vendor created = authService.registerVendor(dto,
-                            assistedMode && staffUser != null ? staffUser.getUser() : null);
+                    User actor = assistedMode && staffUser != null ? staffUser.getUser() : null;
+                    JdbcRegistrationService jdbcReg = jdbcRegistrationServiceProvider.getIfAvailable();
+                    Vendor created = (jdbcReg != null)
+                            ? jdbcReg.registerVendor(dto, actor)
+                            : authService.registerVendor(dto, actor);
                     session.removeAttribute(attr);
 
                     if (assistedMode) {
@@ -261,6 +290,17 @@ public class RegistrationWizardController {
         model.addAttribute("categories", VendorCategory.values());
         model.addAttribute("wards", DEFAULT_WARDS);
         model.addAttribute("landmarks", DEFAULT_LANDMARKS);
-        model.addAttribute("zones", microzoneService.findAllActive());
+        model.addAttribute("wardOptions", WARD_OPTIONS);
+        model.addAttribute("landmarkOptions", LANDMARK_OPTIONS);
+        JdbcReportQueryService rqs = reportQueryProvider.getIfAvailable();
+        if (rqs != null) {
+            try {
+                model.addAttribute("zones", rqs.findAllActiveZones());
+            } catch (SQLException ex) {
+                model.addAttribute("zones", List.of());
+            }
+        } else {
+            model.addAttribute("zones", microzoneService.findAllActive());
+        }
     }
 }

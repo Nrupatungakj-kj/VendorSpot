@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Manage Complaints & Appeals')}"></head>
+<head th:replace="~{fragments/layout :: head(#{admin.complaints.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main class="container">
     <div class="page-header">
         <div>
-            <h1>Vendor Complaints &amp; Appeals</h1>
-            <p class="page-subtitle">Review grievances and respond transparently to vendors.</p>
+            <h1 th:text="#{admin.complaints.heading}">Vendor Complaints &amp; Appeals</h1>
+            <p class="page-subtitle" th:text="#{admin.complaints.subtitle}">Review grievances and respond transparently to vendors.</p>
         </div>
-        <a th:href="@{/admin/dashboard}" class="btn btn-outline">Back to Dashboard</a>
+        <a th:href="@{/admin/dashboard}" class="btn btn-outline" th:text="#{nav.dashboard}">Back to Dashboard</a>
     </div>
 
     <div th:replace="~{fragments/layout :: alerts}"></div>
@@ -20,16 +20,16 @@
             <table>
                 <thead>
                 <tr>
-                    <th>ID / Date</th>
-                    <th>Vendor</th>
-                    <th>Type &amp; Issue</th>
-                    <th>Status</th>
-                    <th>Resolution Form</th>
+                    <th th:text="#{vendor.complaints.col.id}">ID / Date</th>
+                    <th th:text="#{admin.apps.col.vendor}">Vendor</th>
+                    <th th:text="#{vendor.complaints.col.subject}">Type &amp; Issue</th>
+                    <th th:text="#{vendor.complaints.col.status}">Status</th>
+                    <th th:text="#{vendor.complaints.col.response}">Resolution Form</th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr th:if="${#lists.isEmpty(complaints)}">
-                    <td colspan="5" class="muted">No complaints or appeals filed yet.</td>
+                    <td colspan="5" class="muted" th:text="#{vendor.complaints.empty}">No complaints or appeals filed yet.</td>
                 </tr>
                 <tr th:each="c : ${complaints}">
                     <td>

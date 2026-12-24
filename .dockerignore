@@ -1,0 +1,49 @@
+# Version control & IDE metadata
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+
+# Maven build outputs
+**/target/
+
+# Test sources & artifacts (prevents local db.properties / test configs entering build context)
+svp-core/src/test/
+svp-web/src/test/
+*.log
+
+# Local database configs, secrets & env files
+**/db.properties
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+
+# Python environments & ML files not needed at runtime
+**/venv/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/*.joblib
+**/*.pkl
+**/*.csv
+ml/*.py
+ml/data/
+ml/tests/
+ml/README.md
+ml/DATA_DICTIONARY.md
+ml/evaluation_report.md
+ml/artifacts/metrics.json
+
+# Keep required runtime ML artifacts explicitly unignored
+!ml/artifacts/category_demand_export.json
+!ml/artifacts/slot_demand_export.json
+
+# Standalone legacy deployment files
+svp-web/Dockerfile
+svp-web/.dockerignore
+svp-web/docker-compose.yml
+svp-web/render.yaml

@@ -1,0 +1,148 @@
+{
+  "is_synthetic_model": true,
+  "model_version": "rf-synth-v1",
+  "generated_at": "2026-12-23T20:46:41Z",
+  "scored_on": "2026-12-23",
+  "aggregation_method": "Weighted mean over MON-SUN (weekday group 5/7, weekend group 2/7; 1/7 per day) and weather (CLEAR 0.55, CLOUDY 0.25, RAINY 0.20) with local_event=0, then equal-weighted mean across each zone's allowed categories.",
+  "assumptions": {
+    "weather_weights": {
+      "CLEAR": 0.55,
+      "CLOUDY": 0.25,
+      "RAINY": 0.2
+    },
+    "weekday_days": [
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI"
+    ],
+    "weekend_days": [
+      "SAT",
+      "SUN"
+    ],
+    "weekday_total_weight": 0.714286,
+    "weekend_total_weight": 0.285714,
+    "day_weight_each": 0.142857,
+    "local_event": 0,
+    "category_weighting": "equal_within_zone_allowed_categories",
+    "disclaimer": "Synthetic demonstration model outputs only. Not measured Bengaluru footfall, customer demand, or sales. Competition and opportunity are intentionally omitted and must be calculated live from database occupancy."
+  },
+  "zones": [
+    {
+      "zone_id": 1,
+      "zone_name": "Market Road",
+      "area_type": "MARKET",
+      "vending_allowed": true,
+      "allowed_categories": [
+        "Clothing",
+        "Flowers",
+        "Food & beverages",
+        "Fruits & vegetables"
+      ],
+      "shifts": [
+        {
+          "shift": "MORNING",
+          "demand_score": 57.79,
+          "demand_level": "MEDIUM"
+        },
+        {
+          "shift": "EVENING",
+          "demand_score": 61.3,
+          "demand_level": "MEDIUM"
+        }
+      ]
+    },
+    {
+      "zone_id": 2,
+      "zone_name": "Bus Stand",
+      "area_type": "BUS_STAND",
+      "vending_allowed": true,
+      "allowed_categories": [
+        "Food & beverages",
+        "Fruits & vegetables"
+      ],
+      "shifts": [
+        {
+          "shift": "MORNING",
+          "demand_score": 59.61,
+          "demand_level": "MEDIUM"
+        },
+        {
+          "shift": "EVENING",
+          "demand_score": 61.75,
+          "demand_level": "MEDIUM"
+        }
+      ]
+    },
+    {
+      "zone_id": 3,
+      "zone_name": "Lake View Park",
+      "area_type": "PARK",
+      "vending_allowed": true,
+      "allowed_categories": [
+        "Flowers",
+        "Food & beverages"
+      ],
+      "shifts": [
+        {
+          "shift": "MORNING",
+          "demand_score": 51.7,
+          "demand_level": "MEDIUM"
+        },
+        {
+          "shift": "EVENING",
+          "demand_score": 55.54,
+          "demand_level": "MEDIUM"
+        }
+      ]
+    },
+    {
+      "zone_id": 5,
+      "zone_name": "Jayanagar 4th Block",
+      "area_type": "MARKET",
+      "vending_allowed": true,
+      "allowed_categories": [
+        "Clothing",
+        "Flowers",
+        "Food & beverages",
+        "Fruits & vegetables"
+      ],
+      "shifts": [
+        {
+          "shift": "MORNING",
+          "demand_score": 57.77,
+          "demand_level": "MEDIUM"
+        },
+        {
+          "shift": "EVENING",
+          "demand_score": 59.78,
+          "demand_level": "MEDIUM"
+        }
+      ]
+    },
+    {
+      "zone_id": 6,
+      "zone_name": "Gandhi Bazaar",
+      "area_type": "MARKET",
+      "vending_allowed": true,
+      "allowed_categories": [
+        "Flowers",
+        "Food & beverages",
+        "Fruits & vegetables"
+      ],
+      "shifts": [
+        {
+          "shift": "MORNING",
+          "demand_score": 58.51,
+          "demand_level": "MEDIUM"
+        },
+        {
+          "shift": "EVENING",
+          "demand_score": 58.75,
+          "demand_level": "MEDIUM"
+        }
+      ]
+    }
+  ]
+}

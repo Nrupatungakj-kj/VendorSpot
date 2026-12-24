@@ -8,8 +8,10 @@ import com.svp.dao.WaitlistDao;
 import com.svp.model.Choice;
 import com.svp.model.Shift;
 import com.svp.util.Db;
+import com.svp.util.TestDbGuard;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -28,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(TestDbGuard.class)
 class WaitlistServiceIntegrationTest {
 
     private int createVendor(Connection c, String email)

@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Access Denied')}"></head>
+<head th:replace="~{fragments/layout :: head(#{err.403.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 <main class="container">
     <div class="auth-box card" style="text-align:center;">
         <span class="badge badge-danger">HTTP 403</span>
-        <h1 class="mt-1" th:text="${errorTitle ?: 'Access Denied'}">Access Denied</h1>
-        <p class="muted" th:text="${errorMessage ?: 'You do not have permission to view this page.'}">Forbidden</p>
-        <a th:href="@{/dashboard}" class="btn btn-primary mt-1">Return to Dashboard</a>
+        <h1 class="mt-1" th:text="${errorTitle ?: #messages.msg('err.403.heading')}">Access Denied</h1>
+        <p class="muted" th:text="${errorMessage ?: #messages.msg('err.403.msg')}">Forbidden</p>
+        <a th:href="@{/dashboard}" class="btn btn-primary mt-1" th:text="#{err.403.btn}">Return to Dashboard</a>
     </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>

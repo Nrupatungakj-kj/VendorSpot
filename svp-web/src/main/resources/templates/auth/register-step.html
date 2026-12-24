@@ -129,9 +129,13 @@
             </form>
         </div>
 
-        <!-- STEP 5: Location (Geolocate + Area/Landmark Fallback) -->
+        <!-- STEP 5: Location (Current Selling Location + Optional Residential Address) -->
         <div th:if="${step == 5}">
-            <h1 class="wizard-question">&#x1F4CD; <span th:text="#{reg.step5.title}">Where do you sell?</span></h1>
+            <h1 class="wizard-question">&#x1F4CD; <span th:text="#{reg.step5.title}">Where do you currently sell?</span></h1>
+            <p class="muted mb-2" th:text="#{reg.step5.subtitle}">
+                Tell us where you currently operate. This information helps with vendor verification and your profile.
+                Registration does not grant permission to operate in a vending zone. You can apply for an authorised vending zone separately.
+            </p>
 
             <form th:action="@{${basePrefix + '/step/5'}}" method="post">
                 <input id="latitude" name="latitude" type="hidden" th:value="${wizard.latitude}"/>
@@ -141,39 +145,58 @@
                     <button type="button" id="detect-location-btn" class="btn btn-accent btn-lg" style="width:100%;">
                         &#x1F4CD; <span th:text="#{reg.step5.detectBtn}">Detect my location</span>
                     </button>
-                    <p id="geo-status" class="muted mt-1" style="margin-bottom:0; font-weight:600;">
+                    <p id="geo-status" class="muted mt-1" style="margin-bottom:0; font-weight:600;"
+                       th:data-msg-unavailable="#{reg.step5.geoUnavailable}"
+                       th:data-msg-detecting="#{reg.step5.geoDetecting}"
+                       th:data-msg-detected="#{reg.step5.geoDetected}"
+                       th:data-msg-denied="#{reg.step5.geoDenied}">
                         <span th:if="${wizard.latitude != null}"
-                              th:text="'Saved coordinates: ' + ${wizard.latitude} + ', ' + ${wizard.longitude}"></span>
-                        <span th:if="${wizard.latitude == null}">Tap the button above, or pick your area and landmark below.</span>
+                              th:text="#{reg.step5.geoSaved} + ' ' + ${wizard.latitude} + ', ' + ${wizard.longitude}"></span>
+                        <span th:if="${wizard.latitude == null}" th:text="#{reg.step5.geoHelp}">Tap the button above, or pick your current selling locality and landmark below.</span>
                     </p>
                 </div>
 
                 <div class="form-group">
-                    <label for="ward">&#x1F3D8;&#xFE0F; <span th:text="#{reg.step5.wardLabel}">Area / Ward</span></label>
+                    <label for="ward">&#x1F3D8;&#xFE0F; <span th:text="#{reg.step5.wardLabel}">Current Selling Area / Locality</span></label>
                     <select id="ward" name="ward" class="form-control form-control-lg">
-                        <option value="">-- Select Area / Ward --</option>
-                        <option th:each="w : ${wards}" th:value="${w}" th:text="${w}" th:selected="${wizard.ward == w}"></option>
+                        <option value="" th:text="#{reg.step5.wardPlaceholder}">-- Select Current Selling Locality --</option>
+                        <option th:each="w : ${wardOptions}" th:value="${w.value}" th:text="#{${w.labelKey}}" th:selected="${wizard.ward == w.value}"></option>
                     </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="customWard">&#x270F;&#xFE0F; <span th:text="#{reg.step5.customWardLabel}">Other Bengaluru Locality (Optional)</span></label>
+                    <input id="customWard" name="customWard" type="text" class="form-control form-control-lg"
+                           th:value="${wizard.ward != null and !#lists.contains(wards, wizard.ward) ? wizard.ward : ''}"
+                           th:placeholder="#{reg.step5.customWardPlaceholder}"/>
                 </div>
 
                 <div class="form-group">
                     <label for="landmark">&#x1F3DB;&#xFE0F; <span th:text="#{reg.step5.landmarkLabel}">Nearby Landmark</span></label>
                     <select id="landmark" name="landmark" class="form-control form-control-lg">
-                        <option value="">-- Select Nearby Landmark --</option>
-                        <option th:each="lm : ${landmarks}" th:value="${lm}" th:text="${lm}" th:selected="${wizard.landmark == lm}"></option>
+                        <option value="" th:text="#{reg.step5.landmarkPlaceholder}">-- Select Nearby Landmark --</option>
+                        <option th:each="lm : ${landmarkOptions}" th:value="${lm.value}" th:text="#{${lm.labelKey}}" th:selected="${wizard.landmark == lm.value}"></option>
                     </select>
                 </div>
 
                 <div class="form-group">
-                    <label for="customLandmark">&#x270F;&#xFE0F; Other Landmark / Street Spot (Optional)</label>
+                    <label for="customLandmark">&#x270F;&#xFE0F; <span th:text="#{reg.step5.customLandmarkLabel}">Other Landmark / Street Spot (Optional)</span></label>
                     <input id="customLandmark" name="customLandmark" type="text" class="form-control form-control-lg"
-                           placeholder="Type nearby shop, temple, bus stop..."/>
+                           th:value="${wizard.landmark != null and !#lists.contains(landmarks, wizard.landmark) ? wizard.landmark : ''}"
+                           th:placeholder="#{reg.step5.customLandmarkPlaceholder}"/>
+                </div>
+
+                <div class="form-group">
+                    <label for="residentialAddress">&#x1F3E0; <span th:text="#{reg.step5.residentialLabel}">Residential Address (Optional — for verification only)</span></label>
+                    <input id="residentialAddress" name="residentialAddress" type="text" class="form-control form-control-lg"
+                           maxlength="255" th:value="${wizard.residentialAddress}"
+                           th:placeholder="#{reg.step5.residentialPlaceholder}"/>
                 </div>
 
                 <div class="form-group">
                     <label for="businessName">&#x1F3EA; <span th:text="#{reg.step5.stallLabel}">Stall Name (Optional)</span></label>
                     <input id="businessName" name="businessName" type="text" class="form-control form-control-lg"
-                           th:value="${wizard.businessName}" placeholder="e.g. Fresh Fruit Cart"/>
+                           th:value="${wizard.businessName}" th:placeholder="#{reg.step5.stallPlaceholder}"/>
                 </div>
 
                 <div class="wizard-actions">

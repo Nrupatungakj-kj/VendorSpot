@@ -1,21 +1,67 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('My Applications')}"></head>
+<head th:replace="~{fragments/layout :: head(#{vendor.apps.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main class="container">
     <div class="page-header">
         <div>
-            <h1>My Permit Applications</h1>
-            <p class="page-subtitle">Track submission status, waiting list position, and officer remarks.</p>
+            <h1 th:text="#{vendor.apps.heading}">My Permit Applications</h1>
+            <p class="page-subtitle" th:text="#{vendor.apps.subtitle}">Track submission status, waiting list position, and officer remarks.</p>
         </div>
-        <a th:href="@{/vendor/apply}" class="btn btn-primary">New Application</a>
+        <a th:href="@{/vendor/apply}" class="btn btn-primary" th:text="#{vendor.apps.newBtn}">New Application</a>
     </div>
 
     <div th:replace="~{fragments/layout :: alerts}"></div>
 
-    <section class="card">
+    <section th:if="${mysqlMode}" class="card">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{vendor.apps.col.id}">App #</th>
+                    <th th:text="#{vendor.apps.col.window}">Window</th>
+                    <th th:text="#{vendor.apps.col.choices}">Ranked Choices</th>
+                    <th th:text="#{vendor.apps.col.stallDoc}">Stall &amp; Document</th>
+                    <th th:text="#{vendor.apps.col.status}">Status</th>
+                    <th th:text="#{vendor.apps.col.permit}">Permit</th>
+                    <th th:text="#{vendor.apps.col.remarks}">Remarks</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(applications)}">
+                    <td colspan="7" class="muted" th:text="#{vendor.apps.empty}">You have not submitted any applications yet.</td>
+                </tr>
+                <tr th:each="app : ${applications}">
+                    <td th:text="${app.appId}">1</td>
+                    <td th:text="${app.windowName}">Window</td>
+                    <td>
+                        <div th:each="ch : ${app.choices}"
+                             th:text="${'#' + ch.rankNo + ': ' + @mapUtil.localizedZoneName(ch.zoneName, #locale) + ' ' + ch.slotNo + ' (' + @mapUtil.localizedShift(ch.shift, #locale) + ')'}"></div>
+                    </td>
+                    <td>
+                        <div th:text="${app.stallDetails != null ? app.stallDetails : '-'}"></div>
+                        <a th:if="${app.hasDocument}" th:href="@{/files/applications/{id}(id=${app.appId})}"
+                           class="btn btn-outline btn-sm" th:text="${app.documentOriginalName}">Download</a>
+                    </td>
+                    <td>
+                        <span class="badge" th:text="${@mapUtil.localizedStatus(app.status, #locale)}">SUBMITTED</span>
+                        <div class="muted" th:if="${app.reasonText != null}" th:text="${app.reasonText}"></div>
+                    </td>
+                    <td>
+                        <span th:if="${app.permit != null}"
+                              th:text="${@mapUtil.localizedStatus(app.permit.status, #locale) + (app.permit.permitNumber != null ? ' (' + app.permit.permitNumber + ')' : ' (' + #messages.msg('vendor.apps.awaitingAdmin') + ')')}"></span>
+                        <span th:if="${app.permit == null}" class="muted">-</span>
+                    </td>
+                    <td th:text="${app.adminRemarks != null ? app.adminRemarks : '-'}">-</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section th:unless="${mysqlMode}" class="card">
         <div class="table-wrap">
             <table>
                 <thead>

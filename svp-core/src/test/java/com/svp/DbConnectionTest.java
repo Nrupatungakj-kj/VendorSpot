@@ -24,8 +24,8 @@ class DbConnectionTest {
 
             System.out.println("Connected database: " + databaseName);
 
-            assertEquals("svp_test", databaseName,
-                    "Tests must connect to svp_test, never the main svp database.");
+            assertEquals("svp_ci_test", databaseName,
+                    "Tests must connect to svp_ci_test, never svp or svp_test.");
         }
     }
 }

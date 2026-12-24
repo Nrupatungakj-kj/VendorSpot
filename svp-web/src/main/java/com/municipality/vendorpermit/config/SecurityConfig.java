@@ -2,6 +2,7 @@ package com.municipality.vendorpermit.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -10,6 +11,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
@@ -25,10 +27,12 @@ public class SecurityConfig {
                         "/", "/zones", "/zones/map",
                         "/register", "/register/**",
                         "/login", "/verify/**",
-                        "/css/**", "/js/geolocate.js",
+                        "/offline", "/health", "/manifest.webmanifest", "/sw.js",
+                        "/css/**", "/js/geolocate.js", "/js/pwa.js", "/icons/**",
                         "/error", "/error/**", "/h2-console/**"
                 ).permitAll()
                 .requestMatchers("/vendor/**").hasRole("VENDOR")
+                .requestMatchers("/volunteer/**").hasRole("VOLUNTEER")
                 .requestMatchers("/assisted/**").hasAnyRole("INSPECTOR", "VOLUNTEER", "ADMIN")
                 .requestMatchers("/inspector/**").hasAnyRole("INSPECTOR", "ADMIN")
                 .requestMatchers("/admin/**").hasRole("ADMIN")

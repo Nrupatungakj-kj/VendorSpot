@@ -749,6 +749,120 @@ tr:hover td {
 .mb-1 { margin-bottom: 0.5rem; }
 .mb-2 { margin-bottom: 1rem; }
 
+/* Interactive Bengaluru Map & Slot Explorer */
+.map-explorer-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 1.15rem;
+    align-items: start;
+}
+
+.leaflet-map-box {
+    width: 100%;
+    height: 430px;
+    border-radius: 12px;
+    border: 2px solid var(--border);
+    background-color: #e8eef5;
+    z-index: 1;
+}
+
+.map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    align-items: center;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-top: 0.75rem;
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.legend-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    display: inline-block;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.25);
+}
+
+.legend-dot.allowed { background-color: #0d9488; }
+.legend-dot.restricted { background-color: #dc2626; }
+
+.shift-toggle {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin: 0.75rem 0 1rem;
+}
+
+.shift-btn {
+    min-height: 44px;
+    padding: 0.55rem 1rem;
+    border-radius: 10px;
+    border: 2px solid var(--primary);
+    background-color: #ffffff;
+    color: var(--primary-dark);
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+
+.shift-btn.active {
+    background-color: var(--primary);
+    color: #ffffff;
+}
+
+.slot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 0.75rem;
+}
+
+.slot-card {
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 0.75rem;
+    background-color: #ffffff;
+}
+
+.slot-card.available {
+    border-color: #0d9488;
+    background-color: #f0fdfa;
+}
+
+.slot-card.occupied {
+    border-color: #d97706;
+    background-color: #fffbeb;
+}
+
+.slot-card.restricted {
+    border-color: #dc2626;
+    background-color: #fef2f2;
+}
+
+.slot-no {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--primary-dark);
+    margin-bottom: 0.3rem;
+}
+
+@media (max-width: 900px) {
+    .map-explorer-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .leaflet-map-box {
+        height: 340px;
+    }
+}
+
 @media print {
     .topbar,
     .footer,
@@ -769,4 +883,75 @@ tr:hover td {
         box-shadow: none;
         border: 2px solid #000000;
     }
+}
+
+/* PWA Network Status Pill */
+.net-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+.net-online { background-color: rgba(21, 128, 61, 0.22); color: #dcfce7; border: 1px solid rgba(134, 239, 172, 0.5); }
+.net-offline { background-color: rgba(185, 28, 28, 0.9); color: #fee2e2; border: 1px solid #fca5a5; }
+.net-restored { background-color: rgba(13, 148, 136, 0.95); color: #ffffff; border: 1px solid #5eead4; }
+
+/* Stage AI-2c: Restrained Warm Paper + Forest Ink Market Insights Panel */
+.ai-insights-box {
+    border: 1px solid #d6d3c8;
+    background-color: #faf8f2;
+    border-radius: 8px;
+    padding: 0.85rem 0.95rem;
+    margin: 0.85rem 0;
+}
+.ai-insights-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #1f4033;
+    margin: 0 0 0.55rem;
+}
+.ai-insights-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 0.6rem;
+}
+.ai-metric {
+    background: #ffffff;
+    border: 1px solid #e5e2d8;
+    border-radius: 6px;
+    padding: 0.5rem 0.65rem;
+}
+.ai-metric-label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 0.2rem;
+}
+.ai-metric-value {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+.ai-badge-high { background: #dcfce7; color: #166534; }
+.ai-badge-medium { background: #fef3c7; color: #92400e; }
+.ai-badge-low { background: #e2e8f0; color: #334155; }
+.ai-cat-list {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.3rem;
+}
+.ai-cat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.83rem;
+    padding: 0.25rem 0.45rem;
+    background: #ffffff;
+    border: 1px solid #ebe8de;
+    border-radius: 5px;
 }

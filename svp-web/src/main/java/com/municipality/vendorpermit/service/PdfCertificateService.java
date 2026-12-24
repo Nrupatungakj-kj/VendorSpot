@@ -168,10 +168,18 @@ public class PdfCertificateService {
                         notoBold, notoRegular, notoDevanagari, notoKannada);
 
                 Microzone zone = permit.getMicrozone();
+                String slotDisplay = permit.getRawSlotNo() != null ? permit.getRawSlotNo() : permit.getSpotNumber();
                 y = drawField(cs, leftX, y, pageWidth - 48,
                         "Allotted Microzone & Spot / आवंटित क्षेत्र व स्थान / ಹಂಚಿಕೆಯಾದ ವಲಯ",
-                        zone.getCode() + " - " + zone.getName() + "   (Spot: " + permit.getSpotNumber() + ")",
+                        zone.getCode() + " - " + zone.getName() + "   (Slot: " + slotDisplay + ")",
                         notoBold, notoRegular, notoDevanagari, notoKannada);
+
+                if (permit.getShift() != null && !permit.getShift().isBlank()) {
+                    y = drawField(cs, leftX, y, pageWidth - 48,
+                            "Authorised Shift / अधिकृत पाली / ಅಧಿಕೃತ ಪಾಳಿ",
+                            permit.getShift(),
+                            notoBold, notoRegular, notoDevanagari, notoKannada);
+                }
 
                 StringBuilder loc = new StringBuilder(zone.getArea());
                 String landmark = permit.getSpotLandmark() != null && !permit.getSpotLandmark().isBlank()

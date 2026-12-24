@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Admin Dashboard')}"></head>
+<head th:replace="~{fragments/layout :: head(#{admin.dash.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main class="container">
     <div class="page-header">
         <div>
-            <h1>Municipal Officer Dashboard</h1>
-            <p class="page-subtitle">Real-time overview of vendors, microzone occupancy, permit queue, and compliance.</p>
+            <h1 th:text="#{admin.dash.heading}">Municipal Officer Dashboard</h1>
+            <p class="page-subtitle" th:text="#{admin.dash.subtitle}">Real-time overview of vendors, microzone occupancy, permit queue, and compliance.</p>
         </div>
         <div class="inline-form">
-            <a th:href="@{/admin/applications}" class="btn btn-primary">Review Applications</a>
-            <a th:href="@{/admin/reports}" class="btn btn-outline">Full Reports</a>
+            <a th:href="@{/admin/applications}" class="btn btn-primary" th:text="#{admin.permits.appsQueue}">Review Applications</a>
+            <a th:href="@{/admin/reports}" class="btn btn-outline" th:text="#{nav.reports}">Full Reports</a>
         </div>
     </div>
 
@@ -20,24 +20,24 @@
 
     <section class="grid-4">
         <div class="stat-card">
-            <div class="stat-label">Total Vendors</div>
+            <div class="stat-label" th:text="#{nav.vendors}">Total Vendors</div>
             <div class="stat-value" th:text="${stats.totalVendors}">0</div>
-            <div class="stat-note"><a th:href="@{/admin/vendors}">Manage registered vendors</a></div>
+            <div class="stat-note"><a th:href="@{/admin/vendors}" th:text="#{admin.vendors.title}">Manage registered vendors</a></div>
         </div>
         <div class="stat-card warning">
-            <div class="stat-label">Pending Applications</div>
+            <div class="stat-label" th:text="#{nav.applications}">Pending Applications</div>
             <div class="stat-value" th:text="${stats.pendingApps}">0</div>
-            <div class="stat-note" th:text="${stats.waitlistedApps} + ' on waiting list'">0 waitlisted</div>
+            <div class="stat-note" th:text="${stats.waitlistedApps} + ' ' + #{status.waitlisted}">0 waitlisted</div>
         </div>
         <div class="stat-card accent">
-            <div class="stat-label">Zone Occupancy</div>
+            <div class="stat-label" th:text="#{nav.zones}">Zone Occupancy</div>
             <div class="stat-value" th:text="${stats.occupancyPercent} + '%'">0%</div>
-            <div class="stat-note" th:text="${stats.activePermits} + ' / ' + ${stats.totalCapacity} + ' spots occupied'">0/0</div>
+            <div class="stat-note" th:text="${stats.activePermits} + ' / ' + ${stats.totalCapacity}">0/0</div>
         </div>
         <div class="stat-card danger">
-            <div class="stat-label">Violations &amp; Fines</div>
+            <div class="stat-label" th:text="#{nav.violations}">Violations &amp; Fines</div>
             <div class="stat-value" th:text="${stats.totalViolations}">0</div>
-            <div class="stat-note" th:text="${stats.unpaidFines} + ' unpaid &bull; ' + ${stats.openComplaints} + ' open complaints'">Fines</div>
+            <div class="stat-note" th:text="${stats.unpaidFines} + ' &bull; ' + ${stats.openComplaints}">Fines</div>
         </div>
     </section>
 
@@ -101,7 +101,7 @@
                     <tr th:if="${#lists.isEmpty(pendingApplications)}">
                         <td colspan="3" class="muted">No pending or waitlisted applications.</td>
                     </tr>
-                    <tr th:each="app, stat : ${pendingApplications}" th:if="${stat.index < 6}">
+                    <tr th:unless="${mysqlMode}" th:each="app, stat : ${pendingApplications}" th:if="${stat.index < 6}">
                         <td>
                             <strong th:text="${app.vendor.user.name}">Vendor</strong><br/>
                             <span class="muted" th:text="${app.vendor.category.displayName}">Cat</span>
@@ -112,6 +112,19 @@
                                   th:classappend="${app.status.name() == 'WAITLISTED'} ? 'badge-info' : 'badge-warning'"
                                   th:text="${app.status.displayName}">Pending</span>
                             <span th:if="${app.waitlistPosition != null}" class="muted" th:text="'#' + ${app.waitlistPosition}"></span>
+                        </td>
+                    </tr>
+                    <tr th:if="${mysqlMode == true and stat.index < 6}" th:each="app, stat : ${pendingApplications}">
+                        <td>
+                            <strong th:text="${app.vendorName()}">Vendor</strong><br/>
+                            <span class="muted" th:text="${app.vendorCategory()}">Cat</span>
+                        </td>
+                        <td th:text="${app.windowName()}">Window</td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${app.status() == 'WAITLISTED' || app.status() == 'SELECTED'} ? 'badge-info' : 'badge-warning'"
+                                  th:text="${app.status()}">Status</span>
+                            <span th:if="${app.permit() != null}" class="muted" th:text="'(' + ${app.permit().status()} + ')'"></span>
                         </td>
                     </tr>
                     </tbody>

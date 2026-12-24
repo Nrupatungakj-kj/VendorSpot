@@ -1,17 +1,43 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Municipal Reports')}"></head>
+<head th:replace="~{fragments/layout :: head(#{admin.reports.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main class="container">
     <div class="page-header">
         <div>
-            <h1>Municipal Analytics &amp; Reports</h1>
-            <p class="page-subtitle">Live zone-wise and category-wise breakdown from the database.</p>
+            <h1 th:text="#{admin.reports.heading}">Municipal Analytics &amp; Reports</h1>
+            <p class="page-subtitle" th:text="#{admin.reports.subtitle}">Live zone-wise and category-wise breakdown from the database.</p>
         </div>
-        <a th:href="@{/admin/dashboard}" class="btn btn-outline">Back to Dashboard</a>
+        <a th:href="@{/admin/dashboard}" class="btn btn-outline" th:text="#{nav.dashboard}">Back to Dashboard</a>
     </div>
+
+    <section class="card" th:if="${mysqlMode}">
+        <h2 class="card-title" th:text="#{admin.reports.heading}">P1 Allocation &amp; Permit Lifecycle Breakdown</h2>
+        <div class="grid-4">
+            <div class="stat-card">
+                <div class="stat-label" th:text="#{status.selected}">Selected (Reserved)</div>
+                <div class="stat-value" th:text="${stats.selectedApps ?: 0}">0</div>
+                <div class="stat-note" th:text="${(stats.reservedPermits ?: 0) + ' ' + #messages.msg('status.reserved')}">0</div>
+            </div>
+            <div class="stat-card success">
+                <div class="stat-label" th:text="#{status.approved}">Approved (Active)</div>
+                <div class="stat-value" th:text="${stats.approvedApps ?: 0}">0</div>
+                <div class="stat-note" th:text="${(stats.activePermits ?: 0) + ' ' + #messages.msg('status.active')}">0</div>
+            </div>
+            <div class="stat-card warning">
+                <div class="stat-label" th:text="#{status.waitlisted} + ' / ' + #{status.rejected}">Waitlisted / Rejected</div>
+                <div class="stat-value" th:text="${(stats.waitlistedApps ?: 0) + ' / ' + (stats.rejectedApps ?: 0)}">0 / 0</div>
+                <div class="stat-note" th:text="${(stats.submittedApps ?: 0) + ' ' + #messages.msg('status.submitted')}">0</div>
+            </div>
+            <div class="stat-card danger">
+                <div class="stat-label" th:text="#{status.expired} + ' / ' + #{status.revoked}">Expired / Revoked</div>
+                <div class="stat-value" th:text="${(stats.expiredPermits ?: 0) + ' / ' + (stats.revokedPermits ?: 0)}">0 / 0</div>
+                <div class="stat-note" th:text="${(stats.cancelledPermits ?: 0) + ' ' + #messages.msg('status.cancelled')}">0</div>
+            </div>
+        </div>
+    </section>
 
     <section class="card">
         <h2 class="card-title">Zone-Wise Occupancy, Waitlist &amp; Violations Report</h2>

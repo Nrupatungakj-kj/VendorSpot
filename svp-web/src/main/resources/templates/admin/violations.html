@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Violations & Fines')}"></head>
+<head th:replace="~{fragments/layout :: head(#{admin.violations.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main class="container">
     <div class="page-header">
         <div>
-            <h1>Violations &amp; Fines Management</h1>
-            <p class="page-subtitle">Track inspector violation reports and update municipal fine settlement statuses.</p>
+            <h1 th:text="#{admin.violations.heading}">Violations &amp; Fines Management</h1>
+            <p class="page-subtitle" th:text="#{admin.violations.subtitle}">Track inspector violation reports and update municipal fine settlement statuses.</p>
         </div>
-        <a th:href="@{/admin/reports}" class="btn btn-outline">View Reports</a>
+        <a th:href="@{/admin/reports}" class="btn btn-outline" th:text="#{nav.reports}">View Reports</a>
     </div>
 
     <div th:replace="~{fragments/layout :: alerts}"></div>
@@ -20,17 +20,17 @@
             <table>
                 <thead>
                 <tr>
-                    <th>ID / Date</th>
-                    <th>Vendor &amp; Permit</th>
-                    <th>Violation &amp; Zone</th>
-                    <th>Inspector</th>
-                    <th>Fine</th>
-                    <th>Status &amp; Update</th>
+                    <th th:text="#{vendor.violations.col.date}">ID / Date</th>
+                    <th th:text="#{admin.apps.col.vendor}">Vendor &amp; Permit</th>
+                    <th th:text="#{vendor.violations.col.type}">Violation &amp; Zone</th>
+                    <th th:text="#{nav.inspector}">Inspector</th>
+                    <th th:text="#{vendor.violations.col.fine}">Fine</th>
+                    <th th:text="#{vendor.violations.col.status}">Status &amp; Update</th>
                 </tr>
                 </thead>
                 <tbody>
                 <tr th:if="${#lists.isEmpty(violations)}">
-                    <td colspan="6" class="muted">No violations recorded yet.</td>
+                    <td colspan="6" class="muted" th:text="#{vendor.violations.empty}">No violations recorded yet.</td>
                 </tr>
                 <tr th:each="v : ${violations}">
                     <td>

@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Manage Vendors')}"></head>
+<head th:replace="~{fragments/layout :: head(#{admin.vendors.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main class="container">
     <div class="page-header">
         <div>
-            <h1>Registered Vendors</h1>
-            <p class="page-subtitle">Search vendors, inspect verification status, download stall PDFs, or manage access.</p>
+            <h1 th:text="#{admin.vendors.heading}">Registered Vendors</h1>
+            <p class="page-subtitle" th:text="#{admin.vendors.subtitle}">Search vendors, inspect verification status, download stall PDFs, or manage access.</p>
         </div>
         <form th:action="@{/admin/vendors}" method="get" class="inline-form">
-            <input type="text" name="q" th:value="${query}" class="form-control" placeholder="Search name, Vendor ID, mobile..."/>
-            <button type="submit" class="btn btn-primary">Search</button>
-            <a th:if="${!#strings.isEmpty(query)}" th:href="@{/admin/vendors}" class="btn btn-outline">Reset</a>
+            <input type="text" name="q" th:value="${query}" class="form-control" th:placeholder="#{admin.vendors.title}" placeholder="Search name, Vendor ID, mobile..."/>
+            <button type="submit" class="btn btn-primary" th:text="#{admin.apps.loadWindow}">Search</button>
+            <a th:if="${!#strings.isEmpty(query)}" th:href="@{/admin/vendors}" class="btn btn-outline" th:text="#{map.reset}">Reset</a>
         </form>
     </div>
 
@@ -24,13 +24,13 @@
             <table>
                 <thead>
                 <tr>
-                    <th>Photo</th>
-                    <th>Vendor &amp; ID</th>
-                    <th>Category</th>
-                    <th>Verification</th>
-                    <th>Location / Stall</th>
-                    <th>Status</th>
-                    <th>Actions</th>
+                    <th th:text="#{verify.noPhoto}">Photo</th>
+                    <th th:text="#{vendor.dash.code}">Vendor &amp; ID</th>
+                    <th th:text="#{vendor.dash.category}">Category</th>
+                    <th th:text="#{vendor.dash.verification}">Verification</th>
+                    <th th:text="#{zones.area}">Location / Stall</th>
+                    <th th:text="#{zones.status}">Status</th>
+                    <th th:text="#{insp.verif.col.actions}">Actions</th>
                 </tr>
                 </thead>
                 <tbody>

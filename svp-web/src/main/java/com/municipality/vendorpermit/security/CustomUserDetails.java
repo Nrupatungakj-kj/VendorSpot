@@ -12,9 +12,19 @@ import java.util.List;
 public class CustomUserDetails implements UserDetails {
 
     private final User user;
+    private final Collection<? extends GrantedAuthority> authorities;
+    private final Role primaryRole;
 
     public CustomUserDetails(User user) {
+        this(user, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())), user.getRole());
+    }
+
+    public CustomUserDetails(User user,
+                             Collection<? extends GrantedAuthority> authorities,
+                             Role primaryRole) {
         this.user = user;
+        this.authorities = List.copyOf(authorities);
+        this.primaryRole = primaryRole;
     }
 
     public User getUser() {
@@ -30,12 +40,12 @@ public class CustomUserDetails implements UserDetails {
     }
 
     public Role getRole() {
-        return user.getRole();
+        return primaryRole;
     }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
+        return authorities;
     }
 
     @Override
@@ -45,7 +55,10 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public String getUsername() {
-        return user.getEmail();
+        if (user.getEmail() != null && !user.getEmail().isBlank()) {
+            return user.getEmail();
+        }
+        return user.getPhone();
     }
 
     @Override

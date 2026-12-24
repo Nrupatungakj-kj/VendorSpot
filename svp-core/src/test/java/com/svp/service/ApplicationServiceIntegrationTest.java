@@ -11,9 +11,11 @@ import com.svp.model.ApplicationSubmissionResult;
 import com.svp.model.Choice;
 import com.svp.model.Shift;
 import com.svp.util.Db;
+import com.svp.util.TestDbGuard;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -26,6 +28,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(TestDbGuard.class)
 class ApplicationServiceIntegrationTest {
 
     private final List<Integer> createdVendorIds = new ArrayList<>();
@@ -372,6 +375,150 @@ void shouldPreventConcurrentDuplicateApplications() throws Exception {
 
                 throw e;
             }
+        }
+    }
+
+    @Test
+    void shouldPersistApplicationChoicesStallDetailsDocumentAndAuditAtomically() throws Exception {
+        int vendorId = createVerifiedVendor();
+        byte[] pdfBytes = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        List<Choice> choices = List.of(
+                new Choice(1, Shift.MORNING),
+                new Choice(2, Shift.EVENING)
+        );
+
+        ApplicationSubmissionResult result = ApplicationService.submit(
+                vendorId, 1, 1, choices,
+                "Fresh produce cart with umbrella",
+                "stall-proof.pdf",
+                "application/pdf",
+                pdfBytes
+        );
+
+        assertTrue(result.submitted());
+        assertNotNull(result.appId());
+
+        try (Connection c = Db.get()) {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT stall_details, document_original_name, document_content_type, document_data FROM application WHERE app_id = ?")) {
+                ps.setLong(1, result.appId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    assertTrue(rs.next());
+                    assertEquals("Fresh produce cart with umbrella", rs.getString("stall_details"));
+                    assertEquals("stall-proof.pdf", rs.getString("document_original_name"));
+                    assertEquals("application/pdf", rs.getString("document_content_type"));
+                    assertArrayEquals(pdfBytes, rs.getBytes("document_data"));
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM application_choice WHERE app_id = ?")) {
+                ps.setLong(1, result.appId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    assertTrue(rs.next());
+                    assertEquals(2, rs.getInt(1));
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT COUNT(*) FROM audit_log WHERE entity_type = 'APPLICATION' AND entity_id = ? AND new_status = 'SUBMITTED'")) {
+                ps.setLong(1, result.appId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    assertTrue(rs.next());
+                    assertEquals(1, rs.getInt(1));
+                }
+            }
+        }
+    }
+
+    @Test
+    void shouldRejectInvalidStallDetailsOrSpoofedDocumentBytes() throws Exception {
+        int vendorId = createVerifiedVendor();
+        List<Choice> choices = List.of(new Choice(1, Shift.MORNING));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                ApplicationService.submit(vendorId, 1, 1, choices, "x".repeat(501), null, null, null));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                ApplicationService.submit(vendorId, 1, 1, choices, "Valid stall", "big.txt", "text/plain",
+                        new byte[ApplicationService.MAX_DOCUMENT_BYTES + 1]));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                ApplicationService.submit(vendorId, 1, 1, choices, "Valid stall", "fake.pdf", "application/pdf",
+                        "NOT_A_PDF".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                ApplicationService.submit(vendorId, 1, 1, choices, "Valid stall", "../evil.txt", "text/plain",
+                        "hello".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void shouldRollbackApplicationAndChoicesWhenMetadataUpdateFails() throws Exception {
+        int vendorId = createVerifiedVendor();
+        List<Choice> choices = List.of(new Choice(1, Shift.MORNING));
+
+        try (Connection c = Db.get(); Statement st = c.createStatement()) {
+            st.execute("""
+                    CREATE TRIGGER trg_test_fail_app_meta
+                    BEFORE UPDATE ON application
+                    FOR EACH ROW
+                    BEGIN
+                        IF NEW.stall_details = 'TRIGGER_META_FAIL' THEN
+                            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Simulated metadata failure';
+                        END IF;
+                    END
+                    """);
+        }
+
+        try {
+            assertThrows(SQLException.class, () ->
+                    ApplicationService.submit(vendorId, 1, 1, choices, "TRIGGER_META_FAIL", null, null, null));
+        } finally {
+            try (Connection c = Db.get(); Statement st = c.createStatement()) {
+                st.execute("DROP TRIGGER IF EXISTS trg_test_fail_app_meta");
+            }
+        }
+
+        try (Connection c = Db.get()) {
+            assertFalse(ApplicationDao.hasApplication(c, vendorId, 1));
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT COUNT(*) FROM audit_log WHERE entity_type = 'APPLICATION' AND actor_id = ?")) {
+                ps.setInt(1, vendorId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    assertTrue(rs.next());
+                    assertEquals(0, rs.getInt(1));
+                }
+            }
+        }
+    }
+
+    @Test
+    void shouldRollbackApplicationChoicesAndMetadataWhenAuditFails() throws Exception {
+        int vendorId = createVerifiedVendor();
+        List<Choice> choices = List.of(new Choice(1, Shift.MORNING));
+        byte[] txtBytes = "Valid text proof".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        try (Connection c = Db.get(); Statement st = c.createStatement()) {
+            st.execute("""
+                    CREATE TRIGGER trg_test_fail_app_audit
+                    BEFORE INSERT ON audit_log
+                    FOR EACH ROW
+                    BEGIN
+                        IF NEW.entity_type = 'APPLICATION' AND NEW.actor_id = %d THEN
+                            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Simulated audit failure';
+                        END IF;
+                    END
+                    """.formatted(vendorId));
+        }
+
+        try {
+            assertThrows(SQLException.class, () ->
+                    ApplicationService.submit(vendorId, 1, 1, choices, "Atomic stall", "note.txt", "text/plain", txtBytes));
+        } finally {
+            try (Connection c = Db.get(); Statement st = c.createStatement()) {
+                st.execute("DROP TRIGGER IF EXISTS trg_test_fail_app_audit");
+            }
+        }
+
+        try (Connection c = Db.get()) {
+            assertFalse(ApplicationDao.hasApplication(c, vendorId, 1));
         }
     }
 }

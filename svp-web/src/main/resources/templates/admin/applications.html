@@ -1,10 +1,112 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Review Applications')}"></head>
+<head th:replace="~{fragments/layout :: head(#{admin.apps.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
-<main class="container">
+<main th:if="${mysqlMode}" class="container">
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{admin.apps.heading}">P1 Allocation &amp; Review Queue</h1>
+            <p class="page-subtitle" th:text="#{admin.apps.subtitle}">Run P1 draw, review SELECTED (RESERVED) allocations, approve to ACTIVE, reject to promote waitlist, or override with audit reason.</p>
+        </div>
+        <a th:href="@{/admin/permits}" class="btn btn-outline" th:text="#{admin.apps.viewPermits}">View Permits</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+        <h2 class="card-title" th:text="#{admin.apps.drawSection}">Allocation Window &amp; P1 Draw Execution</h2>
+        <form th:action="@{/admin/applications}" method="get" class="inline-form">
+            <select name="windowId" class="form-control">
+                <option th:each="w : ${windows}" th:value="${w.windowId}"
+                        th:selected="${w.windowId == selectedWindowId}"
+                        th:text="${w.name + ' [' + @mapUtil.localizedStatus(w.status, #locale) + ']'}"></option>
+            </select>
+            <button type="submit" class="btn btn-outline" th:text="#{admin.apps.loadWindow}">Load Window</button>
+        </form>
+        <form th:if="${selectedWindowId != null}" th:action="@{/admin/draw}" method="post" class="inline-form mt-1">
+            <input type="hidden" name="windowId" th:value="${selectedWindowId}"/>
+            <input type="number" name="seed" class="form-control" th:placeholder="#{admin.apps.seedPlaceholder}" placeholder="Optional Seed"/>
+            <button type="submit" class="btn btn-primary" th:text="#{admin.apps.runDraw}">Execute P1 Draw</button>
+        </form>
+    </section>
+
+    <div class="filter-tabs" th:if="${p1Statuses != null}">
+        <a th:each="st : ${p1Statuses}"
+           th:href="@{/admin/applications(windowId=${selectedWindowId},status=${st})}"
+           class="filter-tab"
+           th:classappend="${selectedStatus == st} ? 'active' : ''"
+           th:text="${@mapUtil.localizedStatus(st, #locale)}">ALL</a>
+    </div>
+
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{admin.apps.col.id}">App #</th>
+                    <th th:text="#{admin.apps.col.vendor}">Vendor</th>
+                    <th th:text="#{admin.apps.col.prefs}">Preferences</th>
+                    <th th:text="#{admin.apps.col.appStatus}">App Status</th>
+                    <th th:text="#{admin.apps.col.permitStatus}">Permit Status</th>
+                    <th th:text="#{admin.apps.col.actions}">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${pagedApps == null or #lists.isEmpty(pagedApps.items)}">
+                    <td colspan="6" class="muted" th:text="#{admin.apps.empty}">No applications found for this window/filter.</td>
+                </tr>
+                <tr th:each="app : ${pagedApps != null ? pagedApps.items : #lists.list()}">
+                    <td th:text="${app.appId}">1</td>
+                    <td>
+                        <strong th:text="${app.vendorName}">Name</strong><br/>
+                        <span class="muted" th:text="${app.vendorCode + ' | ' + @mapUtil.localizedCategoryName(app.vendorCategory, #locale)}">Code</span>
+                    </td>
+                    <td>
+                        <div th:each="ch : ${app.choices}"
+                             th:text="${'#' + ch.rankNo + ' ' + @mapUtil.localizedZoneName(ch.zoneName, #locale) + ' ' + ch.slotNo + ' (' + @mapUtil.localizedShift(ch.shift, #locale) + ')'}"></div>
+                    </td>
+                    <td><span class="badge" th:text="${@mapUtil.localizedStatus(app.status, #locale)}">SELECTED</span></td>
+                    <td>
+                        <span th:if="${app.permit != null}"
+                              th:text="${@mapUtil.localizedStatus(app.permit.status, #locale) + ' (' + @mapUtil.localizedZoneName(app.permit.zoneName, #locale) + ' ' + app.permit.slotNo + ' ' + @mapUtil.localizedShift(app.permit.shift, #locale) + ')'}"></span>
+                        <span th:if="${app.permit == null}" class="muted">-</span>
+                    </td>
+                    <td>
+                        <div th:if="${app.status == 'SELECTED'}">
+                            <form th:action="@{/admin/applications/{id}/approve(id=${app.appId})}" method="post" class="inline-form">
+                                <input type="hidden" name="windowId" th:value="${selectedWindowId}"/>
+                                <input type="text" name="remarks" th:placeholder="#{admin.apps.approveNote}" placeholder="Approval remarks" required/>
+                                <button type="submit" class="btn btn-success btn-sm" th:text="#{admin.apps.approveBtn}">Approve</button>
+                            </form>
+                            <form th:action="@{/admin/applications/{id}/reject(id=${app.appId})}" method="post" class="inline-form">
+                                <input type="hidden" name="windowId" th:value="${selectedWindowId}"/>
+                                <input type="text" name="reason" th:placeholder="#{admin.apps.rejectNote}" placeholder="Rejection reason" required/>
+                                <button type="submit" class="btn btn-danger btn-sm" th:text="#{admin.apps.rejectBtn}">Reject</button>
+                            </form>
+                            <form th:action="@{/admin/applications/{id}/override(id=${app.appId})}" method="post" class="inline-form">
+                                <input type="hidden" name="windowId" th:value="${selectedWindowId}"/>
+                                <input type="number" name="newSlotId" th:placeholder="#{admin.apps.slotId}" placeholder="Slot ID" required style="width:80px;"/>
+                                <select name="newShift"><option value="MORNING" th:text="#{apply.shift.morning}">MORNING</option><option value="EVENING" th:text="#{apply.shift.evening}">EVENING</option></select>
+                                <input type="text" name="reason" th:placeholder="#{admin.apps.overrideNote}" placeholder="Override reason" required/>
+                                <button type="submit" class="btn btn-outline btn-sm" th:text="#{admin.apps.overrideBtn}">Override</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="card" th:if="${waitlist != null}">
+        <h2 class="card-title">Waitlist &amp; Audit History</h2>
+        <p class="muted" th:text="${'Waitlisted entries: ' + #lists.size(waitlist) + ' | Recent audit entries: ' + #lists.size(auditHistory)}"></p>
+    </section>
+</main>
+
+<main th:unless="${mysqlMode}" class="container">
     <div class="page-header">
         <div>
             <h1>Permit Applications Queue</h1>

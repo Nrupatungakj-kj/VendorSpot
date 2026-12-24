@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Edit Microzone')}"></head>
+<head th:replace="~{fragments/layout :: head(#{admin.zoneEdit.title})}"></head>
 <body>
 <header th:replace="~{fragments/layout :: navbar}"></header>
 
 <main class="container">
     <div class="page-header">
         <div>
-            <h1>Edit Microzone</h1>
-            <p class="page-subtitle">Update coordinates manually or paste a Google Maps URL. Increasing capacity auto-promotes waitlisted vendors.</p>
+            <h1 th:text="#{admin.zoneEdit.heading}">Edit Microzone</h1>
+            <p class="page-subtitle" th:text="#{admin.zones.subtitle}">Update coordinates manually or paste a Google Maps URL. Increasing capacity auto-promotes waitlisted vendors.</p>
         </div>
-        <a th:href="@{/admin/zones}" class="btn btn-outline">Back to Microzones</a>
+        <a th:href="@{/admin/zones}" class="btn btn-outline" th:text="#{admin.zoneEdit.cancelBtn}">Back to Microzones</a>
     </div>
 
     <div th:replace="~{fragments/layout :: alerts}"></div>

@@ -3,7 +3,9 @@ package com.svp.dao;
 
 import com.svp.model.Vendor;
 import com.svp.util.Db;
+import com.svp.util.TestDbGuard;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -13,6 +15,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(TestDbGuard.class)
 class VendorDaoIntegrationTest {
 
     private int createTestVendor(

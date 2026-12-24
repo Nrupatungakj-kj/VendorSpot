@@ -9,3 +9,12 @@ src/main/resources/db.properties
 .DS_Store
 src/test/resources/db.properties
 **/src/test/resources/db.properties
+
+# Python virtual environments, caches, and ML model binaries
+ml/.venv/
+**/__pycache__/
+*.pyc
+*.joblib
+
+# Local environment & secret files
+.env*
