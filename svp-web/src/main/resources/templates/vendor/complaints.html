@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{vendor.complaints.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{vendor.complaints.heading}">Complaints &amp; Appeals</h1>
+            <p class="page-subtitle" th:text="#{vendor.complaints.subtitle}">Report harassment, zone issues, or appeal permit/violation decisions.</p>
+        </div>
+        <a th:href="@{/vendor/dashboard}" class="btn btn-outline" th:text="#{nav.dashboard}">Back to Dashboard</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div class="grid-2">
+        <section class="card">
+            <h2 class="card-title" th:text="#{vendor.complaints.newTitle}">File New Complaint or Appeal</h2>
+            <form th:action="@{/vendor/complaints}" th:object="${complaintDto}" method="post">
+                <div class="form-group">
+                    <label for="type" th:text="#{vendor.complaints.col.id} + ' / ' + #{vendor.violations.col.type} + ' *'">Submission Type *</label>
+                    <select id="type" th:field="*{type}" class="form-control" required>
+                        <option th:each="t : ${complaintTypes}" th:value="${t}" th:text="${@mapUtil.localizedComplaintType(t, #locale)}"></option>
+                    </select>
+                    <div class="field-error" th:if="${#fields.hasErrors('type')}" th:errors="*{type}"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="subject" th:text="#{vendor.complaints.subject} + ' *'">Subject *</label>
+                    <input id="subject" type="text" th:field="*{subject}" class="form-control" required
+                           th:placeholder="#{vendor.complaints.subjectPlaceholder}"
+                           placeholder="Brief summary of the issue or appeal"/>
+                    <div class="field-error" th:if="${#fields.hasErrors('subject')}" th:errors="*{subject}"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="description" th:text="#{vendor.complaints.description} + ' *'">Detailed Description *</label>
+                    <textarea id="description" th:field="*{description}" class="form-control" required
+                              th:placeholder="#{vendor.complaints.descPlaceholder}"
+                              placeholder="Provide full details, dates, spot/permit numbers, or violation references..."></textarea>
+                    <div class="field-error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                </div>
+
+                <button type="submit" class="btn btn-primary" th:text="#{vendor.complaints.submit}">Submit Grievance</button>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title" th:text="#{vendor.complaints.listTitle}">Submitted Complaints &amp; Appeals</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th th:text="#{vendor.complaints.col.date}">Type</th>
+                        <th th:text="#{vendor.complaints.col.subject}">Subject &amp; Details</th>
+                        <th th:text="#{vendor.complaints.col.status}">Status</th>
+                        <th th:text="#{vendor.complaints.col.response}">Admin Response</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(complaints)}">
+                        <td colspan="4" class="muted" th:text="#{vendor.complaints.empty}">No complaints or appeals filed yet.</td>
+                    </tr>
+                    <tr th:each="c : ${complaints}">
+                        <td>
+                            <span class="badge badge-info" th:text="${@mapUtil.localizedComplaintType(c.type, #locale)}">Type</span><br/>
+                            <span class="muted" th:text="${#temporals.format(c.createdAt, 'dd MMM yyyy')}">Date</span>
+                        </td>
+                        <td>
+                            <strong th:text="${c.subject}">Subject</strong><br/>
+                            <span class="muted" th:text="${c.description}">Desc</span>
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${c.status.name() == 'RESOLVED'} ? 'badge-success' : (${c.status.name() == 'DISMISSED'} ? 'badge-neutral' : (${c.status.name() == 'IN_REVIEW'} ? 'badge-info' : 'badge-warning'))"
+                                  th:text="${@mapUtil.localizedStatus(c.status.name(), #locale)}">Open</span>
+                        </td>
+                        <td th:text="${c.adminResponse ?: '-'}">Response</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

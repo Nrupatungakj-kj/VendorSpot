@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{vendor.dash.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div style="display:flex; gap:1rem; align-items:center;">
+            <img th:if="${vendor.hasPhoto()}"
+                 th:src="@{'/verify/' + ${vendor.vendorCode} + '/photo'}"
+                 alt="Vendor Photo" class="vendor-photo-thumb"/>
+            <div>
+                <h1><span th:text="#{vendor.dash.heading}">Vendor Dashboard</span> &mdash; <span th:text="${vendor.user.name}">Vendor</span></h1>
+                <p class="page-subtitle">
+                    <span th:text="#{vendor.dash.code} + ':'">Vendor ID:</span> <strong th:text="${vendor.vendorCode}">VND</strong> &bull;
+                    <span th:text="#{vendor.dash.category} + ':'">Category:</span> <strong th:text="${vendor.category.emoji + ' ' + @mapUtil.localizedCategory(vendor.category, #locale)}">Category</strong> &bull;
+                    <span th:text="#{vendor.dash.verification} + ':'">Verification:</span>
+                    <span class="badge"
+                          th:classappend="${vendor.verificationStatus.name() == 'FIELD_VERIFIED'} ? 'badge-success' : (${vendor.verificationStatus.name() == 'VOUCHED'} ? 'badge-info' : 'badge-warning')"
+                          th:text="${@mapUtil.localizedVerification(vendor.verificationStatus, #locale)}">Status</span>
+                    <span th:if="${vendor.verificationStatus.name() == 'UNVERIFIED'}"
+                          class="muted" th:text="'(' + ${vouchCount} + '/2 ' + #{vendor.dash.vouches} + ')'"></span>
+                </p>
+            </div>
+        </div>
+        <div class="inline-form">
+            <a th:href="@{/vendor/apply}" class="btn btn-primary" th:text="#{vendor.dash.applyBtn}">Apply for Permit</a>
+            <a th:href="@{/vendor/permit}" class="btn btn-outline" th:text="#{vendor.dash.permitBtn}">Digital Permit &amp; PDF</a>
+        </div>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div th:if="${activePermit != null && activePermit.expiringSoon}" class="alert alert-warning">
+        <strong th:text="#{vendor.dash.activePermit} + ':'">Expiring Soon Warning:</strong>
+        <strong th:text="${activePermit.permitNumber}">SVP</strong> &mdash;
+        <strong th:text="${activePermit.expiryDate}">Date</strong>
+        (<span th:text="${activePermit.daysRemaining}">0</span>)
+        <a th:href="@{/vendor/permit}" style="font-weight:700; text-decoration:underline; margin-left:0.4rem;" th:text="#{vendor.dash.permitBtn}">Renew Permit Now</a>
+    </div>
+
+    <section class="grid-4">
+        <div class="stat-card success" th:if="${activePermit != null}">
+            <div class="stat-label" th:text="#{vendor.dash.activePermit}">Active Permit</div>
+            <div class="stat-value" style="font-size:1.25rem;" th:text="${activePermit.permitNumber}">SVP</div>
+            <div class="stat-note" th:text="${@mapUtil.localizedZoneName(activePermit.microzone.name, #locale)} + ' (' + ${activePermit.spotNumber} + ')'">Spot</div>
+        </div>
+        <div class="stat-card warning" th:if="${activePermit == null}">
+            <div class="stat-label" th:text="#{vendor.dash.activePermit}">Active Permit</div>
+            <div class="stat-value" style="font-size:1.25rem;" th:text="#{vendor.dash.noPermit}">None</div>
+            <div class="stat-note"><a th:href="@{/vendor/apply}" th:text="#{vendor.dash.applyBtn}">Submit a permit application</a></div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-label" th:text="#{nav.applications}">Applications</div>
+            <div class="stat-value" th:text="${#lists.size(applications)}">0</div>
+            <div class="stat-note"><a th:href="@{/vendor/applications}" th:text="#{vendor.dash.appsBtn}">Track application status</a></div>
+        </div>
+
+        <div class="stat-card danger">
+            <div class="stat-label" th:text="#{nav.violations}">Violations Recorded</div>
+            <div class="stat-value" th:text="${mysqlMode} ? ${violationCount} : ${#lists.size(violations)}">0</div>
+            <div class="stat-note"><a th:href="@{/vendor/violations}" th:text="#{nav.violations}">View fines &amp; notices</a></div>
+        </div>
+
+        <div class="stat-card accent">
+            <div class="stat-label" th:text="#{nav.complaints}">Complaints / Appeals</div>
+            <div class="stat-value" th:text="${mysqlMode} ? ${complaintCount} : ${#lists.size(complaints)}">0</div>
+            <div class="stat-note"><a th:href="@{/vendor/complaints}" th:text="#{nav.complaints}">File or track grievances</a></div>
+        </div>
+    </section>
+
+    <div class="grid-2">
+        <section class="card">
+            <div class="card-title">
+                <span th:text="#{vendor.dash.activePermit}">Allotted Zone &amp; Stall Certificate</span>
+                <a th:href="@{/vendor/permit}" class="btn btn-outline btn-sm" th:text="#{vendor.dash.permitBtn}">Open Permit</a>
+            </div>
+            <div th:if="${activePermit != null}">
+                <p><strong th:text="#{verify.permitNumber} + ':'">Permit Number:</strong> <code th:text="${activePermit.permitNumber}">SVP</code></p>
+                <p><strong th:text="#{verify.allottedZone} + ':'">Allotted Microzone:</strong> <span th:text="${@mapUtil.localizedZoneName(activePermit.microzone.name, #locale)} + ' (' + ${activePermit.microzone.area} + ')'">Zone</span></p>
+                <p><strong th:text="#{verify.spot} + ':'">Allotted Spot:</strong> <span class="badge badge-info" th:text="${activePermit.spotNumber}">MZ-01</span></p>
+                <p><strong th:text="#{verify.validPeriod} + ':'">Validity:</strong> <span th:text="${activePermit.issueDate} + ' ' + #{verify.to} + ' ' + ${activePermit.expiryDate}">Dates</span></p>
+                <div class="inline-form mt-2">
+                    <a th:href="@{'/permits/certificate/' + ${vendor.vendorCode}}" class="btn btn-success btn-sm"
+                       th:text="#{permit.downloadPdf}">Download Certificate (PDF)</a>
+                    <a th:href="@{'/verify/' + ${vendor.vendorCode}}" class="btn btn-outline btn-sm"
+                       th:text="#{permit.verifyPublic}">Public Verification Page</a>
+                </div>
+            </div>
+            <div th:if="${activePermit == null}" class="muted" th:text="#{vendor.dash.noPermit}">
+                You do not currently hold an active vending permit. Check available microzones and submit an application.
+            </div>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title" th:text="#{vendor.dash.vouch.title}">Vouch for a Fellow Vendor</h2>
+            <p class="muted" th:text="#{vendor.dash.vouch.desc}">
+                When two registered vendors confirm a fellow vendor's identity, their verification status automatically upgrades to Vouched.
+            </p>
+            <form th:action="@{/vendor/vouch}" method="post" class="inline-form">
+                <input type="text" name="targetVendorCode" class="form-control" style="flex:1; min-width:180px;"
+                       required th:placeholder="#{vendor.dash.vouch.placeholder}" placeholder="Enter Vendor ID (e.g. VND-2026-...)"/>
+                <button type="submit" class="btn btn-accent" th:text="#{vendor.dash.vouch.submit}">Vouch Now</button>
+            </form>
+        </section>
+    </div>
+
+    <section class="card">
+        <div class="card-title">
+            <span th:text="#{vendor.dash.recentApps}">Recent Applications</span>
+            <a th:href="@{/vendor/applications}" class="btn btn-outline btn-sm" th:text="#{vendor.dash.viewAll}">View All</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{zones.name}">Zone</th>
+                    <th th:text="#{vendor.dash.col.submitted}">Submitted</th>
+                    <th th:text="#{zones.status}">Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(applications)}">
+                    <td colspan="3" class="muted" th:text="#{vendor.dash.noApps}">No applications submitted yet.</td>
+                </tr>
+                <tr th:unless="${mysqlMode}" th:each="app, stat : ${applications}" th:if="${stat.index < 5}">
+                    <td th:text="${@mapUtil.localizedZoneName(app.preferredZone.name, #locale)}">Zone</td>
+                    <td th:text="${#temporals.format(app.submittedAt, 'dd MMM yyyy')}">Date</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${app.status.name() == 'APPROVED'} ? 'badge-success' : (${app.status.name() == 'REJECTED' || app.status.name() == 'EXPIRED'} ? 'badge-danger' : (${app.status.name() == 'WAITLISTED'} ? 'badge-info' : 'badge-warning'))"
+                              th:text="${@mapUtil.localizedStatus(app.status.name(), #locale)}">Status</span>
+                        <span th:if="${app.waitlistPosition != null}" class="muted" th:text="'(#' + ${app.waitlistPosition} + ')'"></span>
+                    </td>
+                </tr>
+                <tr th:if="${mysqlMode == true and stat.index < 5}" th:each="app, stat : ${applications}">
+                    <td th:text="${app.windowName()}">Window</td>
+                    <td th:text="${app.createdAt() != null ? #temporals.format(app.createdAt(), 'dd MMM yyyy') : '-'}">Date</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${app.status() == 'APPROVED'} ? 'badge-success' : (${app.status() == 'REJECTED' || app.status() == 'INELIGIBLE'} ? 'badge-danger' : (${app.status() == 'WAITLISTED' || app.status() == 'SELECTED'} ? 'badge-info' : 'badge-warning'))"
+                              th:text="${@mapUtil.localizedStatus(app.status(), #locale)}">Status</span>
+                        <span th:if="${app.permit() != null}" class="muted" th:text="'(' + ${@mapUtil.localizedStatus(app.permit().status(), #locale)} + ')'"></span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

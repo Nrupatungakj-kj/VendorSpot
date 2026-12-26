@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{insp.dash.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{insp.dash.heading}">Field Inspector Verification Portal</h1>
+            <p class="page-subtitle" th:text="#{insp.dash.subtitle}">Search any vendor by permit number, verify validity &amp; microzone match, download PDF certificates, and record violations.</p>
+        </div>
+        <div class="inline-form">
+            <a th:href="@{/inspector/verification}" class="btn btn-primary" th:text="#{insp.dash.verifyQueue}">Verification Queue</a>
+            <a th:href="@{/assisted/register(reset=true)}" class="btn btn-accent" th:text="#{nav.assisted}">Assisted Vendor Registration</a>
+        </div>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+        <div class="card-title">
+            <span>Search Vendor by Permit Number</span>
+            <button type="button" id="startQrScanBtn" class="btn btn-accent btn-sm" th:text="#{insp.scanner.btn}">Scan QR Code</button>
+        </div>
+
+        <div id="qrScannerBox" style="display:none; margin-bottom:1rem; padding:1rem; border:2px dashed #0d9488; border-radius:10px; background:#f8fafc;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
+                <p id="qrScannerMsg" class="muted" style="margin:0;" th:text="#{insp.scanner.instructions}">Point the rear camera at the vendor's permit QR code inside the frame.</p>
+                <button type="button" id="stopQrScanBtn" class="btn btn-outline btn-sm" th:text="#{insp.scanner.stop}">Stop Camera</button>
+            </div>
+            <div style="position:relative; max-width:360px; margin:0 auto; border-radius:8px; overflow:hidden; background:#0f172a;">
+                <video id="qrVideo" playsinline muted style="width:100%; display:block;"></video>
+                <div style="position:absolute; inset:18%; border:3px solid #14b8a6; border-radius:8px; pointer-events:none;"></div>
+            </div>
+        </div>
+        <div id="qrScannerError" class="alert alert-warning" style="display:none;"></div>
+
+        <form th:action="@{/inspector/dashboard}" method="get" class="form-grid">
+            <div class="form-group">
+                <label for="permitNumber">Permit Number *</label>
+                <input id="permitNumber" name="permitNumber" type="text" th:value="${searchedPermitNumber}"
+                       class="form-control" required placeholder="e.g. SVP-2026-100001"/>
+            </div>
+            <div class="form-group">
+                <label for="zoneId">Current Inspection Microzone</label>
+                <select id="zoneId" name="zoneId" class="form-control">
+                    <option value="">-- Optional: Verify Zone Match --</option>
+                    <option th:each="z : ${zones}"
+                            th:value="${z.id}"
+                            th:selected="${selectedZoneId != null && selectedZoneId == z.id}"
+                            th:text="${z.code + ' - ' + z.name}"></option>
+                </select>
+            </div>
+            <div class="form-group" style="display:flex; align-items:flex-end;">
+                <button type="submit" class="btn btn-primary" style="width:100%;">Verify Permit &amp; Zone</button>
+            </div>
+        </form>
+        <script th:inline="javascript">
+            (function () {
+                var startBtn = document.getElementById('startQrScanBtn');
+                var stopBtn = document.getElementById('stopQrScanBtn');
+                var box = document.getElementById('qrScannerBox');
+                var errBox = document.getElementById('qrScannerError');
+                var video = document.getElementById('qrVideo');
+                var msgUnsupported = /*[[#{insp.scanner.unsupported}]]*/ 'Camera QR scanning is not supported in this browser.';
+                var msgDenied = /*[[#{insp.scanner.denied}]]*/ 'Camera permission was denied or unavailable.';
+                var msgDetected = /*[[#{insp.scanner.detected}]]*/ 'QR code detected.';
+                var activeStream = null;
+                var scanTimer = null;
+
+                function stopScanner() {
+                    if (scanTimer) {
+                        clearInterval(scanTimer);
+                        scanTimer = null;
+                    }
+                    if (activeStream) {
+                        activeStream.getTracks().forEach(function (t) { t.stop(); });
+                        activeStream = null;
+                    }
+                    if (video) {
+                        video.srcObject = null;
+                    }
+                    if (box) {
+                        box.style.display = 'none';
+                    }
+                }
+
+                function handleQrValue(rawValue) {
+                    if (!rawValue) return;
+                    stopScanner();
+                    errBox.style.display = 'none';
+                    try {
+                        var parsed = new URL(rawValue, window.location.origin);
+                        if (parsed.pathname && parsed.pathname.indexOf('/verify/') === 0) {
+                            window.location.href = parsed.pathname + parsed.search;
+                            return;
+                        }
+                    } catch (e) {}
+                    var permitInput = document.getElementById('permitNumber');
+                    if (permitInput) {
+                        permitInput.value = rawValue.trim();
+                        permitInput.form.submit();
+                    }
+                }
+
+                if (startBtn) {
+                    startBtn.addEventListener('click', function () {
+                        errBox.style.display = 'none';
+                        if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                            errBox.textContent = msgUnsupported;
+                            errBox.style.display = 'block';
+                            return;
+                        }
+                        navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } })
+                            .then(function (stream) {
+                                activeStream = stream;
+                                video.srcObject = stream;
+                                video.play();
+                                box.style.display = 'block';
+                                var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                                scanTimer = setInterval(function () {
+                                    if (video.readyState >= 2) {
+                                        detector.detect(video).then(function (codes) {
+                                            if (codes && codes.length > 0 && codes[0].rawValue) {
+                                                document.getElementById('qrScannerMsg').textContent = msgDetected;
+                                                handleQrValue(codes[0].rawValue);
+                                            }
+                                        }).catch(function () {});
+                                    }
+                                }, 350);
+                            })
+                            .catch(function () {
+                                errBox.textContent = msgDenied;
+                                errBox.style.display = 'block';
+                            });
+                    });
+                }
+                if (stopBtn) {
+                    stopBtn.addEventListener('click', stopScanner);
+                }
+                window.addEventListener('pagehide', stopScanner);
+                window.addEventListener('beforeunload', stopScanner);
+            })();
+        </script>
+    </section>
+
+    <section th:if="${lookupResult != null}" class="card">
+        <h2 class="card-title">Verification Result</h2>
+
+        <div class="alert"
+             th:classappend="${!lookupResult.found || !lookupResult.validPermit} ? 'alert-error' : (${lookupResult.inspectedZone != null && !lookupResult.zoneMatches} ? 'alert-warning' : 'alert-success')"
+             th:text="${lookupResult.summaryMessage}">
+            Result
+        </div>
+
+        <div th:if="${lookupResult.found}" style="display:flex; flex-wrap:wrap; gap:1.5rem; align-items:flex-start;">
+            <img th:if="${lookupResult.permit.vendor.hasPhoto()}"
+                 th:src="@{'/verify/' + ${lookupResult.permit.vendor.vendorCode} + '/photo'}"
+                 alt="Vendor Photo" class="vendor-photo-lg"/>
+            <div style="flex:1; min-width:240px;">
+                <p><strong>Permit Number:</strong> <code th:text="${lookupResult.permit.permitNumber}">SVP</code></p>
+                <p><strong>Vendor Name &amp; ID:</strong>
+                    <span th:text="${lookupResult.permit.vendor.user.name}">Vendor</span>
+                    (<code th:text="${lookupResult.permit.vendor.vendorCode}">VND</code>)
+                </p>
+                <p><strong>Mobile &amp; Verification:</strong>
+                    <span th:text="${lookupResult.permit.vendor.user.phone}">Phone</span> &bull;
+                    <span class="badge badge-info" th:text="${lookupResult.permit.vendor.verificationStatus.displayName}">Verified</span>
+                </p>
+                <p><strong>Category:</strong> <span th:text="${lookupResult.permit.vendor.category.emoji + ' ' + lookupResult.permit.vendor.category.displayName}">Cat</span></p>
+            </div>
+            <div style="flex:1; min-width:240px;">
+                <p><strong>Allotted Microzone:</strong>
+                    <span th:text="${lookupResult.permit.microzone.code + ' — ' + lookupResult.permit.microzone.name}">Zone</span>
+                </p>
+                <p><strong>Allotted Spot:</strong>
+                    <span class="badge badge-info" th:text="${lookupResult.permit.spotNumber}">Spot</span>
+                </p>
+                <p><strong>Validity Period:</strong>
+                    <span th:text="${lookupResult.permit.issueDate} + ' to ' + ${lookupResult.permit.expiryDate}">Dates</span>
+                    <span class="badge"
+                          th:classappend="${lookupResult.validPermit} ? 'badge-success' : 'badge-danger'"
+                          th:text="${lookupResult.validPermit} ? 'VALID' : ${lookupResult.permit.status.displayName}">Status</span>
+                </p>
+                <div class="inline-form mt-2">
+                    <a th:if="${lookupResult.validPermit}"
+                       th:href="@{'/permits/certificate/' + ${lookupResult.permit.vendor.vendorCode}}"
+                       class="btn btn-success btn-sm" th:text="#{permit.downloadPdf}">Download Certificate (PDF)</a>
+                    <a th:href="@{'/verify/' + ${lookupResult.permit.vendor.vendorCode}}"
+                       class="btn btn-outline btn-sm" th:text="#{permit.verifyPublic}">Public Verification Page</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="grid-2">
+        <section class="card">
+            <h2 class="card-title">Record New Violation</h2>
+            <form th:action="@{/inspector/violations}" th:object="${violationForm}" method="post">
+                <div class="form-group">
+                    <label for="vPermitNumber">Vendor Permit Number *</label>
+                    <input id="vPermitNumber" type="text" th:field="*{permitNumber}" class="form-control" required
+                           placeholder="e.g. SVP-2026-100001"/>
+                    <div class="field-error" th:if="${#fields.hasErrors('permitNumber')}" th:errors="*{permitNumber}"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="inspectedZoneId">Inspected Microzone *</label>
+                    <select id="inspectedZoneId" th:field="*{inspectedZoneId}" class="form-control" required>
+                        <option value="">-- Select Inspected Microzone --</option>
+                        <option th:each="z : ${zones}" th:value="${z.id}" th:text="${z.code + ' - ' + z.name}"></option>
+                    </select>
+                    <div class="field-error" th:if="${#fields.hasErrors('inspectedZoneId')}" th:errors="*{inspectedZoneId}"></div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="violationType">Violation Type *</label>
+                        <select id="violationType" th:field="*{violationType}" class="form-control" required>
+                            <option value="">-- Select Type --</option>
+                            <option th:each="vt : ${violationTypes}" th:value="${vt}" th:text="${vt.displayName}"></option>
+                        </select>
+                        <div class="field-error" th:if="${#fields.hasErrors('violationType')}" th:errors="*{violationType}"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="fineAmount">Fine Amount (INR / ₹) *</label>
+                        <input id="fineAmount" type="number" step="0.01" min="0" th:field="*{fineAmount}" class="form-control" required placeholder="25.00"/>
+                        <div class="field-error" th:if="${#fields.hasErrors('fineAmount')}" th:errors="*{fineAmount}"></div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="remarks">Inspector Remarks *</label>
+                    <textarea id="remarks" th:field="*{remarks}" class="form-control" required
+                              placeholder="Describe observed violation, spot discrepancy, or warning given..."></textarea>
+                    <div class="field-error" th:if="${#fields.hasErrors('remarks')}" th:errors="*{remarks}"></div>
+                </div>
+
+                <button type="submit" class="btn btn-danger">Record Violation Notice</button>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title">Recent Field Violations</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Permit / Vendor</th>
+                        <th>Violation &amp; Zone</th>
+                        <th>Fine / Status</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(recentViolations)}">
+                        <td colspan="3" class="muted">No violations logged yet.</td>
+                    </tr>
+                    <tr th:each="v, stat : ${recentViolations}" th:if="${stat.index < 8}">
+                        <td>
+                            <code th:text="${v.permit != null ? v.permit.permitNumber : 'N/A'}">SVP</code><br/>
+                            <strong th:text="${v.vendor.user.name}">Vendor</strong>
+                        </td>
+                        <td>
+                            <strong th:text="${v.violationType.displayName}">Type</strong><br/>
+                            <span class="muted" th:text="${v.inspectedZone != null ? v.inspectedZone.name : 'N/A'}">Zone</span><br/>
+                            <span class="muted" th:text="${v.remarks}">Remarks</span>
+                        </td>
+                        <td>
+                            <strong th:text="'₹' + ${v.fineAmount}">₹0</strong><br/>
+                            <span class="badge"
+                                  th:classappend="${v.fineStatus.name() == 'PAID'} ? 'badge-success' : (${v.fineStatus.name() == 'WAIVED'} ? 'badge-info' : 'badge-danger')"
+                                  th:text="${v.fineStatus.displayName}">Unpaid</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{admin.permits.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main th:if="${mysqlMode}" class="container">
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{admin.permits.heading}">P1 Permits Management</h1>
+            <p class="page-subtitle" th:text="#{admin.permits.subtitle}">Revoking an ACTIVE or RESERVED permit releases the slot and promotes the next waiting vendor.</p>
+        </div>
+        <a th:href="@{/admin/applications}" class="btn btn-outline" th:text="#{admin.permits.appsQueue}">Applications Queue</a>
+    </div>
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{admin.permits.col.number}">Permit #</th>
+                    <th th:text="#{admin.permits.col.vendor}">Vendor</th>
+                    <th th:text="#{admin.permits.col.zoneSlot}">Zone &amp; Slot</th>
+                    <th th:text="#{admin.permits.col.shift}">Shift</th>
+                    <th th:text="#{admin.permits.col.term}">Term</th>
+                    <th th:text="#{admin.permits.col.status}">Status</th>
+                    <th th:text="#{admin.permits.col.action}">Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${pagedPermits == null or #lists.isEmpty(pagedPermits.items)}">
+                    <td colspan="7" class="muted" th:text="#{admin.permits.empty}">No permits recorded yet.</td>
+                </tr>
+                <tr th:each="p : ${pagedPermits != null ? pagedPermits.items : #lists.list()}">
+                    <td th:text="${p.permitNumber != null ? p.permitNumber : #messages.msg('vendor.permit.pendingActivation')}">-</td>
+                    <td th:text="${p.vendorName + ' (' + p.vendorCode + ')'}">Vendor</td>
+                    <td th:text="${@mapUtil.localizedZoneName(p.zoneName, #locale) + ' - ' + p.slotNo}">Slot</td>
+                    <td th:text="${@mapUtil.localizedShift(p.shift, #locale)}">MORNING</td>
+                    <td th:text="${p.startDate + ' ' + #messages.msg('verify.to') + ' ' + p.endDate}">Dates</td>
+                    <td><span class="badge" th:text="${@mapUtil.localizedStatus(p.status, #locale)}">ACTIVE</span></td>
+                    <td>
+                        <form th:if="${p.status == 'ACTIVE' or p.status == 'RESERVED'}"
+                              th:action="@{/admin/permits/{id}/revoke(id=${p.permitId})}" method="post">
+                            <button type="submit" class="btn btn-danger btn-sm" th:text="#{admin.permits.revokeBtn}">Revoke</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<main th:unless="${mysqlMode}" class="container">
+    <div class="page-header">
+        <div>
+            <h1>Issued Digital Permits</h1>
+            <p class="page-subtitle">Revoking an active permit frees the spot and automatically promotes the waiting list.</p>
+        </div>
+        <a th:href="@{/admin/applications}" class="btn btn-outline">Applications Queue</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Permit #</th>
+                    <th>Vendor</th>
+                    <th>Microzone &amp; Spot</th>
+                    <th>Validity (1 Year)</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(permits)}">
+                    <td colspan="6" class="muted">No permits issued yet.</td>
+                </tr>
+                <tr th:each="p : ${permits}">
+                    <td><code th:text="${p.permitNumber}">SVP</code></td>
+                    <td>
+                        <strong th:text="${p.vendor.user.name}">Vendor</strong><br/>
+                        <span class="muted" th:text="${p.vendor.category.displayName} + ' &bull; ' + ${p.vendor.idNumber}">Cat</span>
+                    </td>
+                    <td>
+                        <span th:text="${p.microzone.name}">Zone</span><br/>
+                        <span class="badge badge-info" th:text="${p.spotNumber}">Spot</span>
+                    </td>
+                    <td>
+                        <span th:text="${p.issueDate} + ' to ' + ${p.expiryDate}">Dates</span><br/>
+                        <span th:if="${p.expiringSoon}" class="badge badge-warning">Expiring Soon</span>
+                    </td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${p.status.name() == 'ACTIVE'} ? 'badge-success' : (${p.status.name() == 'EXPIRED'} ? 'badge-warning' : 'badge-danger')"
+                              th:text="${p.status.displayName}">Status</span>
+                    </td>
+                    <td>
+                        <form th:if="${p.status.name() == 'ACTIVE'}"
+                              th:action="@{'/admin/permits/' + ${p.id} + '/revoke'}" method="post" class="inline-form">
+                            <input type="text" name="reason" class="form-control" style="max-width:190px;" placeholder="Revocation reason"/>
+                            <button type="submit" class="btn btn-danger btn-sm">Revoke &amp; Free Spot</button>
+                        </form>
+                        <span th:if="${p.status.name() != 'ACTIVE'}" class="muted"
+                              th:text="${p.revocationReason ?: 'Closed'}">Closed</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

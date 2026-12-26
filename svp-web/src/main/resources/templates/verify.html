@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{verify.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{verify.heading}">Public Vendor &amp; Permit Verification</h1>
+            <p class="page-subtitle" th:text="#{verify.subtitle}">Official live status check for customers and municipal officers.</p>
+        </div>
+        <a th:href="@{/}" class="btn btn-outline" th:text="#{verify.portalHome}">Portal Home</a>
+    </div>
+
+    <!-- Big Status Banner -->
+    <div class="alert"
+         th:classappend="${verificationBadge == 'VALID'} ? 'alert-success' : (${verificationBadge == 'EXPIRED' or verificationBadge == 'SURRENDERED'} ? 'alert-warning' : 'alert-error')"
+         style="font-size:1.15rem; font-weight:700;">
+        <span th:if="${verificationBadge == 'VALID'}">&#x2705; <span th:text="#{verify.badge.valid}">VALID PERMIT — Authorized to vend at allotted spot.</span></span>
+        <span th:if="${verificationBadge == 'EXPIRED'}">&#x26A0;&#xFE0F; <span th:text="#{verify.badge.expired}">EXPIRED PERMIT — Renewal required before vending.</span></span>
+        <span th:if="${verificationBadge == 'SURRENDERED'}">&#x21A9;&#xFE0F; <span th:text="#{verify.badge.surrendered}">SURRENDERED — Permit was surrendered by the vendor.</span></span>
+        <span th:if="${verificationBadge == 'SUSPENDED'}">&#x26D4; <span th:text="#{verify.badge.suspended}">SUSPENDED / REVOKED — Not authorized to vend.</span></span>
+        <span th:if="${verificationBadge == 'NO_PERMIT'}">&#x2139;&#xFE0F; <span th:text="#{verify.badge.noPermit}">NO ACTIVE PERMIT — Vendor registered, permit not yet issued.</span></span>
+        <span th:if="${verificationBadge == 'INVALID_TOKEN'}">&#x26D4; <span th:text="#{verify.badge.invalid}">INVALID OR UNKNOWN PERMIT TOKEN</span></span>
+    </div>
+
+    <section class="card" th:if="${vendor != null}">
+        <div style="display:flex; flex-wrap:wrap; gap:1.5rem; align-items:flex-start;">
+            <div>
+                <img th:if="${vendor.hasPhoto()}"
+                     th:src="@{'/verify/' + ${vendor.vendorCode} + '/photo'}"
+                     alt="Vendor Photo" class="vendor-photo-lg"/>
+                <div th:if="${!vendor.hasPhoto()}" class="vendor-photo-lg"
+                     style="display:flex; align-items:center; justify-content:center; color:#64748b; font-weight:700;"
+                     th:text="#{verify.noPhoto}">
+                    NO PHOTO
+                </div>
+            </div>
+
+            <div style="flex:1; min-width:260px;">
+                <h2 style="margin:0 0 0.5rem;" th:text="${vendor.user.name}">Vendor Name</h2>
+                <p class="mb-1">
+                    <strong th:text="#{verify.vendorId} + ':'">Vendor ID:</strong> <code th:text="${vendor.vendorCode}">VND</code>
+                    &nbsp;&bull;&nbsp;
+                    <strong th:text="#{verify.category} + ':'">Category:</strong>
+                    <span th:text="${vendor.category.emoji + ' ' + @mapUtil.localizedCategory(vendor.category, #locale)}">Category</span>
+                </p>
+                <p class="mb-1">
+                    <strong th:text="#{verify.identityStatus} + ':'">Identity Verification:</strong>
+                    <span class="badge"
+                          th:classappend="${vendor.verificationStatus.name() == 'FIELD_VERIFIED'} ? 'badge-success' : (${vendor.verificationStatus.name() == 'VOUCHED'} ? 'badge-info' : 'badge-warning')"
+                          th:text="${@mapUtil.localizedVerification(vendor.verificationStatus, #locale)}">Status</span>
+                    <span class="muted" th:if="${vendor.verificationStatus.name() == 'UNVERIFIED'}"
+                          th:text="'(' + ${vouchCount} + '/2 ' + #{verify.vouches} + ')'"></span>
+                </p>
+
+                <div th:if="${latestPermit != null}" class="mt-2">
+                    <p class="mb-1"><strong th:text="#{verify.permitNumber} + ':'">Permit Number:</strong> <code th:text="${latestPermit.permitNumber}">SVP</code></p>
+                    <p class="mb-1">
+                        <strong th:text="#{verify.area} + ':'">Authorised Area:</strong>
+                        <span th:text="${@mapUtil.localizedZoneArea(latestPermit.microzone.area, #locale)}">Area</span>
+                    </p>
+                    <p class="mb-1">
+                        <strong th:text="#{verify.allottedZone} + ':'">Allotted Microzone:</strong>
+                        <span th:text="${latestPermit.microzone.code + ' — ' + @mapUtil.localizedZoneName(latestPermit.microzone.name, #locale)}">Zone</span>
+                        &nbsp;&bull;&nbsp;
+                        <strong th:text="#{verify.spot} + ':'">Spot:</strong>
+                        <span class="badge badge-info" th:text="${latestPermit.rawSlotNo ?: latestPermit.spotNumber}">Spot</span>
+                        <th:block th:if="${latestPermit.shift != null}">
+                            &nbsp;&bull;&nbsp;
+                            <strong th:text="#{verify.shift} + ':'">Shift:</strong>
+                            <span class="badge badge-info" th:text="${@mapUtil.localizedShift(latestPermit.shift, #locale)}">MORNING</span>
+                        </th:block>
+                    </p>
+                    <p class="mb-1">
+                        <strong th:text="#{verify.validPeriod} + ':'">Valid Period:</strong>
+                        <span th:text="${latestPermit.issueDate} + ' ' + #{verify.to} + ' ' + ${latestPermit.expiryDate}">Dates</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card"
+             th:if="${latestPermit != null && latestPermit.microzone.hasCoordinates()}">
+        <h2 class="card-title" th:text="#{verify.mapTitle}">Allotted Microzone Location Map</h2>
+        <iframe class="map-frame"
+                title="Allotted Zone Map"
+                th:src="${@mapUtil.osmEmbedUrl(latestPermit.microzone.latitude, latestPermit.microzone.longitude)}"></iframe>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

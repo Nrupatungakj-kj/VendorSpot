@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: head(#{map.title})}"></th:block>
+    <link th:if="${mysqlMode}" rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          crossorigin=""/>
+</head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <!-- MySQL Mode: Interactive Leaflet Bengaluru Map + Shift-Specific Slot Explorer -->
+    <th:block th:if="${mysqlMode}">
+        <div class="page-header">
+            <div>
+                <h1 th:text="#{map.title}">Bengaluru Microzone &amp; Slot Explorer</h1>
+                <p class="page-subtitle" th:text="#{map.subtitle}">Tap any zone pin or button to inspect individual MORNING and EVENING vending slots.</p>
+            </div>
+            <div class="inline-form">
+                <button type="button" id="resetMapBtn" class="btn btn-outline" th:text="#{map.reset}">Reset Map View</button>
+                <a th:href="@{/zones}" class="btn btn-outline" th:text="#{map.listView}">Zone Directory</a>
+            </div>
+        </div>
+
+        <div class="alert alert-info">
+            <span th:text="#{map.simulatedNotice}">Simulated demonstration micro-zones for Bengaluru.</span>
+            <span th:text="#{map.ai.disclosure}">Demo AI Notice: Demand estimates are generated from synthetic demonstration data.</span>
+            <span th:text="#{map.offlineNotice}">Offline note: live map tiles and server-dependent slot updates may not be available without an internet connection.</span>
+        </div>
+
+        <div class="filter-tabs" id="zoneFilterTabs">
+            <a th:each="z : ${zones}"
+               th:href="@{/zones/map(zoneId=${z.zoneId},shift=${selectedShift})}"
+               th:data-zone-id="${z.zoneId}"
+               class="filter-tab zone-select-btn"
+               th:classappend="${selectedZone != null && selectedZone.zoneId == z.zoneId} ? 'active' : ''"
+               th:with="locName=${@mapUtil.localizedZoneName(z.name, #locale)}, restLbl=${#messages.msg('zones.restricted')}"
+               th:text="${(z.code ?: ('Z-' + z.zoneId)) + ' — ' + locName + (z.vendingAllowed || #strings.contains(locName, restLbl) ? '' : ' (' + restLbl + ')')}">Zone</a>
+        </div>
+
+        <div class="map-explorer-grid">
+            <section class="card">
+                <div class="card-title">
+                    <span th:text="#{map.title}">Bengaluru Microzones Map</span>
+                    <span class="muted" style="font-size:0.84rem;">OpenStreetMap</span>
+                </div>
+                <div id="bengaluru-map" class="leaflet-map-box" role="region" aria-label="Interactive Bengaluru microzones map">
+                    <noscript>Enable JavaScript for the interactive map, or use the zone buttons above to explore slots.</noscript>
+                </div>
+                <div class="map-legend">
+                    <span class="legend-item">
+                        <span class="legend-dot allowed"></span>
+                        <span th:text="#{map.legend.allowed}">Vending Enabled Zone</span>
+                    </span>
+                    <span class="legend-item">
+                        <span class="legend-dot restricted"></span>
+                        <span th:text="#{map.legend.restricted}">Restricted (No Vending)</span>
+                    </span>
+                </div>
+                <p class="muted mt-1" style="font-size:0.8rem;">
+                    &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+                </p>
+            </section>
+
+            <section class="card" id="zoneInfoPanel" th:if="${selectedZone != null}">
+                <div class="card-title">
+                    <span id="panelZoneTitle"
+                          th:text="${(selectedZone.code ?: ('Z-' + selectedZone.zoneId)) + ' — ' + @mapUtil.localizedZoneName(selectedZone.name, #locale)}">Zone</span>
+                    <span id="panelZoneBadge" class="badge"
+                          th:classappend="${selectedZone.vendingAllowed} ? 'badge-success' : 'badge-danger'"
+                          th:text="${selectedZone.vendingAllowed} ? #{zones.allowed} : #{zones.restricted}">Status</span>
+                </div>
+
+                <p class="mb-1">
+                    <strong th:text="#{map.areaType} + ':'">Area Type:</strong> <span id="panelAreaType" th:text="${selectedZone.areaType}">MARKET</span> &bull;
+                    <strong th:text="#{zones.slots} + ':'">Slots:</strong> <span id="panelSlotCount" th:text="${selectedZone.totalSlots}">0</span>
+                </p>
+                <p class="muted mb-1">
+                    <strong th:text="#{zones.area} + ':'">Area:</strong> <span id="panelArea" th:text="${@mapUtil.localizedZoneArea(selectedZone.area ?: selectedZone.name, #locale)}">Area</span>
+                </p>
+                <p class="muted mb-1">
+                    <strong th:text="#{map.landmark} + ':'">Landmark:</strong> <span id="panelLandmark" th:text="${selectedZone.landmark != null ? @mapUtil.localizedZoneLandmark(selectedZone.landmark, #locale) : 'N/A'}">Landmark</span>
+                </p>
+                <p class="muted mb-2" th:if="${selectedZone.latitude != null && selectedZone.longitude != null}" id="panelCoordsWrap">
+                    <strong th:text="#{map.zoneCode} + ':'">Reference Coords:</strong>
+                    <code id="panelCoords" th:text="${selectedZone.latitude + ', ' + selectedZone.longitude}">0, 0</code>
+                </p>
+                <p class="muted mb-2" id="panelCategoriesWrap">
+                    <strong th:text="#{zones.categories} + ':'">Allowed Categories:</strong>
+                    <span id="panelCategories"
+                          th:text="${#lists.isEmpty(selectedZone.allowedCategories) ? #messages.msg('zones.restricted') : #strings.listJoin(selectedZone.allowedCategories, ', ')}">Categories</span>
+                </p>
+
+                <div id="aiInsightsPanel" class="ai-insights-box"
+                     th:style="${selectedZone.vendingAllowed} ? '' : 'display:none;'">
+                    <div class="ai-insights-title" th:text="#{map.ai.title}">Market Insights (Synthetic Demo)</div>
+                    <div class="ai-insights-grid">
+                        <div class="ai-metric">
+                            <div class="ai-metric-label" th:text="#{map.ai.demand}">Demand Estimate</div>
+                            <div class="ai-metric-value" id="aiDemandValue"
+                                 th:text="${selectedOpportunity != null && selectedOpportunity.demandLevel != 'UNKNOWN'} ? ${#numbers.formatDecimal(selectedOpportunity.demandScore, 1, 2) + ' (' + @mapUtil.localizedLevel(selectedOpportunity.demandLevel, #locale) + ')'} : #{map.ai.unknown}">UNKNOWN</div>
+                            <div class="muted" style="font-size:0.72rem;" id="aiDemandMeta"
+                                 th:text="${selectedOpportunity != null && selectedOpportunity.scoredOn != null} ? ${#messages.msg('map.ai.scoredOn') + ' ' + selectedOpportunity.scoredOn} : #{map.ai.demandHint}">Synthetic zone-and-shift estimate</div>
+                        </div>
+                        <div class="ai-metric">
+                            <div class="ai-metric-label" th:text="#{map.ai.competition}">Live Competition</div>
+                            <div class="ai-metric-value" id="aiCompetitionValue"
+                                 th:text="${selectedOpportunity != null} ? ${@mapUtil.localizedLevel(selectedOpportunity.competitionLevel, #locale)} : #{map.ai.level.low}">LOW</div>
+                            <div class="muted" style="font-size:0.72rem;" id="aiCompetitionMeta"
+                                 th:text="${selectedOpportunity != null} ? ${selectedOpportunity.activeVendors + ' ' + #messages.msg('map.ai.active') + ' | ' + #messages.msg('map.ai.ratio') + ' ' + #numbers.formatDecimal(selectedOpportunity.competitionRatio, 1, 2)} : '0 active | ratio 0.00'">0 active</div>
+                        </div>
+                        <div class="ai-metric">
+                            <div class="ai-metric-label" th:text="#{map.ai.capacity}">Available Capacity</div>
+                            <div class="ai-metric-value" id="aiCapacityValue"
+                                 th:text="${selectedOpportunity != null} ? ${selectedOpportunity.availableSlots + ' / ' + selectedOpportunity.totalSlots} : ${selectedZone.totalSlots + ' / ' + selectedZone.totalSlots}">0 / 0</div>
+                        </div>
+                        <div class="ai-metric">
+                            <div class="ai-metric-label" th:text="#{map.ai.opportunity}">Market Opportunity (Advisory)</div>
+                            <div class="ai-metric-value" id="aiOpportunityValue"
+                                 th:text="${selectedOpportunity != null} ? ${#numbers.formatDecimal(selectedOpportunity.opportunityScore, 1, 2) + ' (' + @mapUtil.localizedLevel(selectedOpportunity.opportunityLevel, #locale) + ')'} : #{map.ai.unknown}">UNKNOWN</div>
+                            <div class="muted" style="font-size:0.72rem;" th:text="#{map.ai.opportunityHint}">Advisory only; does not guarantee income, sales, or a permit.</div>
+                        </div>
+                    </div>
+                    <div id="aiCategoriesWrap" class="mt-1"
+                         th:style="${selectedCategoryDemands != null && !#lists.isEmpty(selectedCategoryDemands)} ? '' : 'display:none;'">
+                        <div class="ai-metric-label" th:text="#{map.ai.categoriesTitle}">Category Demand Estimates (Synthetic)</div>
+                        <ul class="ai-cat-list" id="aiCategoryList">
+                            <li class="ai-cat-row" th:each="c : ${selectedCategoryDemands}">
+                                <span th:text="${c.category}">Category</span>
+                                <span class="badge"
+                                      th:classappend="${c.demandLevel == 'HIGH'} ? 'ai-badge-high' : (${c.demandLevel == 'MEDIUM'} ? 'ai-badge-medium' : 'ai-badge-low')"
+                                      th:text="${#numbers.formatDecimal(c.demandScore, 1, 2) + ' (' + @mapUtil.localizedLevel(c.demandLevel, #locale) + ')'}">0.00</span>
+                            </li>
+                        </ul>
+                        <div class="muted mt-1" style="font-size:0.72rem;" th:text="#{map.ai.categoriesHint}">Zone-wide averages aggregate allowed categories and can hide stronger demand in individual categories.</div>
+                    </div>
+                </div>
+
+                <div id="aiRestrictedNote" class="muted mb-1"
+                     th:style="${selectedZone.vendingAllowed} ? 'display:none;' : ''"
+                     th:text="#{map.ai.restrictedNote}">Restricted zone: vending and opportunity recommendations are disabled.</div>
+
+                <div id="restrictedBanner" class="alert alert-error" th:style="${selectedZone.vendingAllowed} ? 'display:none;' : ''">
+                    <strong>&#9940; <span th:text="#{map.restrictedNotice}">Vending is currently prohibited in this zone.</span></strong>
+                </div>
+
+                <div id="applyCtaWrap" th:style="${selectedZone.vendingAllowed} ? '' : 'display:none;'">
+                    <a id="applyCtaBtn" th:href="@{/vendor/apply}" class="btn btn-primary btn-lg" style="width:100%; text-align:center;"
+                       th:text="#{map.applyCta}">Apply for a Slot in This Zone</a>
+                </div>
+            </section>
+        </div>
+
+        <section class="card mt-2" id="slotExplorerSection">
+            <div class="card-title">
+                <span><span th:text="#{map.slotExplorer.heading}">Individual Slot Availability</span> — <span id="slotExplorerZoneName" th:text="${selectedZone != null ? @mapUtil.localizedZoneName(selectedZone.name, #locale) : ''}">Zone</span></span>
+                <span class="muted" style="font-size:0.86rem;" th:text="#{map.slotExplorer.shiftsNote}">Independent MORNING &amp; EVENING shifts</span>
+            </div>
+
+            <div class="shift-toggle" role="group" aria-label="Shift selector">
+                <a th:href="@{/zones/map(zoneId=${selectedZone != null ? selectedZone.zoneId : 1},shift='MORNING')}"
+                   id="shiftMorningBtn" data-shift="MORNING"
+                   class="shift-btn"
+                   th:classappend="${selectedShift == 'MORNING'} ? 'active' : ''"
+                   th:text="'&#9728; ' + #{map.shift.morning}">Morning Shift</a>
+                <a th:href="@{/zones/map(zoneId=${selectedZone != null ? selectedZone.zoneId : 1},shift='EVENING')}"
+                   id="shiftEveningBtn" data-shift="EVENING"
+                   class="shift-btn"
+                   th:classappend="${selectedShift == 'EVENING'} ? 'active' : ''"
+                   th:text="'&#127769; ' + #{map.shift.evening}">Evening Shift</a>
+            </div>
+
+            <div id="slotGrid" class="slot-grid">
+                <th:block th:if="${selectedZone != null && selectedZone.vendingAllowed}">
+                    <div th:each="s : ${selectedShift == 'EVENING' ? eveningSlots : morningSlots}"
+                         th:if="${s.zoneId == selectedZone.zoneId}"
+                         class="slot-card"
+                         th:classappend="${s.taken} ? 'occupied' : 'available'">
+                        <div class="slot-no" th:text="${s.slotNo}">M-01</div>
+                        <div>
+                            <span class="badge"
+                                  th:classappend="${s.taken} ? 'badge-warning' : 'badge-success'"
+                                  th:text="${s.taken} ? ('&#9888; ' + #{map.status.occupied}) : ('&#10004; ' + #{map.status.available})">Available</span>
+                        </div>
+                        <div class="muted mt-1" style="font-size:0.8rem;"
+                             th:if="${s.demandLevel != null && s.demandLevel != 'UNKNOWN'}"
+                             th:text="${#messages.msg('map.ai.slotDemandPrefix') + ': ' + @mapUtil.localizedLevel(s.demandLevel, #locale)}">Demand</div>
+                    </div>
+                </th:block>
+                <th:block th:if="${selectedZone != null && !selectedZone.vendingAllowed}">
+                    <div th:each="slotNo : ${restrictedSlotsByZone[selectedZone.zoneId]}"
+                         class="slot-card restricted">
+                        <div class="slot-no" th:text="${slotNo}">S-01</div>
+                        <div>
+                            <span class="badge badge-danger" th:text="'&#9940; ' + #{map.status.restricted}">Restricted</span>
+                        </div>
+                    </div>
+                </th:block>
+            </div>
+        </section>
+    </th:block>
+
+    <!-- H2 Dev Mode: Preserve original static OSM iframe implementation -->
+    <th:block th:unless="${mysqlMode}">
+        <div class="page-header">
+            <div>
+                <h1>Municipal Microzones Map</h1>
+                <p class="page-subtitle">Interactive OpenStreetMap view of designated vending zones and landmarks (pure HTML embed, zero map JS libraries).</p>
+            </div>
+            <a th:href="@{/zones}" class="btn btn-outline">Zone Directory</a>
+        </div>
+
+        <div class="filter-tabs">
+            <a th:each="z : ${zones}"
+               th:if="${z.hasCoordinates()}"
+               th:href="@{/zones/map(zoneId=${z.id})}"
+               class="filter-tab"
+               th:classappend="${selectedZone != null && selectedZone.id == z.id} ? 'active' : ''"
+               th:text="${z.code + ' — ' + z.name}">Zone</a>
+        </div>
+
+        <section class="card" th:if="${selectedZone != null && selectedZone.hasCoordinates()}">
+            <div class="card-title">
+                <span th:text="${selectedZone.code + ' — ' + selectedZone.name}">Selected Zone</span>
+                <a th:href="${@mapUtil.osmDirectUrl(selectedZone.latitude, selectedZone.longitude)}"
+                   target="_blank" rel="noopener" class="btn btn-outline btn-sm">Open Full OpenStreetMap</a>
+            </div>
+            <p class="muted mb-2">
+                <strong>Area:</strong> <span th:text="${selectedZone.area}">Area</span>
+                <span th:if="${selectedZone.landmark}"> &bull; <strong>Landmark:</strong> <span th:text="${selectedZone.landmark}">Landmark</span></span>
+                &bull; <strong>Coordinates:</strong> <code th:text="${selectedZone.latitude + ', ' + selectedZone.longitude}">0, 0</code>
+                &bull; <strong th:with="occ=${occupancyMap[selectedZone.id] ?: 0}"
+                               th:text="'Spots: ' + ${occ} + ' / ' + ${selectedZone.capacity}">Spots</strong>
+            </p>
+            <iframe class="map-frame-lg"
+                    title="Selected Microzone OpenStreetMap"
+                    th:src="${@mapUtil.osmEmbedUrl(selectedZone.latitude, selectedZone.longitude)}"></iframe>
+        </section>
+
+        <div class="grid-2">
+            <section class="card" th:each="z : ${zones}" th:if="${z.hasCoordinates()}">
+                <div class="card-title">
+                    <span th:text="${z.code + ' — ' + z.name}">Zone</span>
+                    <span class="badge"
+                          th:with="occ=${occupancyMap[z.id] ?: 0}"
+                          th:classappend="${occ >= z.capacity} ? 'badge-warning' : 'badge-success'"
+                          th:text="${occ + ' / ' + z.capacity + ' spots'}">0/10</span>
+                </div>
+                <p class="muted mb-1">
+                    <span th:text="${z.area}">Area</span>
+                    <span th:if="${z.landmark}" th:text="' &bull; ' + ${z.landmark}">Landmark</span>
+                </p>
+                <iframe class="map-frame"
+                        title="Microzone Map"
+                        th:src="${@mapUtil.osmEmbedUrl(z.latitude, z.longitude)}"></iframe>
+            </section>
+        </div>
+    </th:block>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+
+<th:block th:if="${mysqlMode}">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script th:inline="javascript">
+        (function () {
+            const zones = /*[[${zones}]]*/ [];
+            const morningSlots = /*[[${morningSlots}]]*/ [];
+            const eveningSlots = /*[[${eveningSlots}]]*/ [];
+            const restrictedSlotsByZone = /*[[${restrictedSlotsByZone}]]*/ {};
+            const opportunityByZoneShift = /*[[${opportunityByZoneShift}]]*/ {};
+            const categoryDemandByZoneShift = /*[[${categoryDemandByZoneShift}]]*/ {};
+            let currentZoneId = /*[[${selectedZone != null ? selectedZone.zoneId : 1}]]*/ 1;
+            let currentShift = /*[[${selectedShift}]]*/ 'MORNING';
+
+            const lblAvailable = /*[[#{map.status.available}]]*/ 'Available';
+            const lblOccupied = /*[[#{map.status.occupied}]]*/ 'Occupied';
+            const lblRestricted = /*[[#{map.status.restricted}]]*/ 'Restricted';
+            const lblAiSlotDemandPrefix = /*[[#{map.ai.slotDemandPrefix}]]*/ 'Est. Demand';
+            const lblAiScoredOn = /*[[#{map.ai.scoredOn}]]*/ 'Scored on';
+            const lblAiDemandHint = /*[[#{map.ai.demandHint}]]*/ 'Synthetic zone-and-shift estimate; not measured footfall or sales.';
+            const lblAiUnknown = /*[[#{map.ai.unknown}]]*/ 'UNKNOWN';
+            const lblAiActive = /*[[#{map.ai.active}]]*/ 'active';
+            const lblAiRatio = /*[[#{map.ai.ratio}]]*/ 'ratio';
+            const lblAiLevels = {
+                HIGH: /*[[#{map.ai.level.high}]]*/ 'HIGH',
+                MEDIUM: /*[[#{map.ai.level.medium}]]*/ 'MEDIUM',
+                LOW: /*[[#{map.ai.level.low}]]*/ 'LOW',
+                RESTRICTED: /*[[#{map.ai.level.restricted}]]*/ 'RESTRICTED',
+                UNKNOWN: /*[[#{map.ai.unknown}]]*/ 'UNKNOWN'
+            };
+
+            function localizeLevel(level) {
+                if (!level) return '';
+                const key = String(level).toUpperCase();
+                return lblAiLevels[key] || level;
+            }
+
+            const zoneDisplayNames = {};
+            document.querySelectorAll('.zone-select-btn').forEach(btn => {
+                const zid = Number(btn.dataset.zoneId);
+                const text = btn.textContent || '';
+                const sepIdx = text.indexOf('—');
+                zoneDisplayNames[zid] = sepIdx >= 0 ? text.slice(sepIdx + 1).trim() : text.trim();
+            });
+
+            function updateShiftLinks() {
+                const morningBtn = document.getElementById('shiftMorningBtn');
+                const eveningBtn = document.getElementById('shiftEveningBtn');
+                const params = new URLSearchParams(window.location.search);
+                const lang = params.get('lang');
+                const buildUrl = (shift) => {
+                    const q = new URLSearchParams();
+                    q.set('zoneId', String(currentZoneId));
+                    q.set('shift', shift);
+                    if (lang) q.set('lang', lang);
+                    return '/zones/map?' + q.toString();
+                };
+                if (morningBtn) morningBtn.setAttribute('href', buildUrl('MORNING'));
+                if (eveningBtn) eveningBtn.setAttribute('href', buildUrl('EVENING'));
+            }
+
+            const DEFAULT_CENTER = [12.9516, 77.5750];
+            const DEFAULT_ZOOM = 13;
+            let map = null;
+            const markersByZone = {};
+
+            function initMap() {
+                const container = document.getElementById('bengaluru-map');
+                if (!container || typeof L === 'undefined') {
+                    if (container) {
+                        const msg = document.createElement('p');
+                        msg.className = 'muted';
+                        msg.style.padding = '1rem';
+                        msg.textContent = 'Interactive map library unavailable offline. Use the zone buttons above to explore all zones and slots.';
+                        container.appendChild(msg);
+                    }
+                    return;
+                }
+                map = L.map('bengaluru-map', { zoomControl: true }).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(map);
+
+                const bounds = [];
+                zones.forEach(z => {
+                    if (z.latitude != null && z.longitude != null) {
+                        const color = z.vendingAllowed ? '#0d9488' : '#dc2626';
+                        const marker = L.circleMarker([z.latitude, z.longitude], {
+                            radius: 10,
+                            color: '#ffffff',
+                            weight: 2,
+                            fillColor: color,
+                            fillOpacity: 0.92
+                        }).addTo(map);
+
+                        const popupEl = document.createElement('div');
+                        const titleEl = document.createElement('strong');
+                        titleEl.textContent = (z.code || ('Z-' + z.zoneId)) + ' — ' + z.name;
+                        const infoEl = document.createElement('div');
+                        infoEl.textContent = z.vendingAllowed
+                            ? (z.totalSlots + ' slots (' + z.areaType + ')')
+                            : 'Restricted (No Vending)';
+                        popupEl.appendChild(titleEl);
+                        popupEl.appendChild(infoEl);
+                        marker.bindPopup(popupEl);
+
+                        marker.on('click', () => selectZone(z.zoneId, true));
+                        markersByZone[z.zoneId] = marker;
+                        bounds.push([z.latitude, z.longitude]);
+                    }
+                });
+
+                if (bounds.length > 0) {
+                    map.fitBounds(bounds, { padding: [30, 30] });
+                }
+
+                const resetBtn = document.getElementById('resetMapBtn');
+                if (resetBtn) {
+                    resetBtn.addEventListener('click', () => {
+                        if (bounds.length > 0) {
+                            map.fitBounds(bounds, { padding: [30, 30] });
+                        } else {
+                            map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+                        }
+                    });
+                }
+            }
+
+            function renderSlotGrid() {
+                const grid = document.getElementById('slotGrid');
+                const z = zones.find(item => item.zoneId === currentZoneId);
+                if (!grid || !z) return;
+                grid.innerHTML = '';
+
+                if (!z.vendingAllowed) {
+                    const restrictedNos = restrictedSlotsByZone[String(z.zoneId)] || restrictedSlotsByZone[z.zoneId] || [];
+                    restrictedNos.forEach(slotNo => {
+                        const card = document.createElement('div');
+                        card.className = 'slot-card restricted';
+                        const noEl = document.createElement('div');
+                        noEl.className = 'slot-no';
+                        noEl.textContent = slotNo;
+                        const badge = document.createElement('span');
+                        badge.className = 'badge badge-danger';
+                        badge.textContent = '\u26D4 ' + lblRestricted;
+                        card.appendChild(noEl);
+                        card.appendChild(badge);
+                        grid.appendChild(card);
+                    });
+                    return;
+                }
+
+                const mById = {};
+                morningSlots.filter(s => s.zoneId === z.zoneId).forEach(s => { mById[s.slotId] = s; });
+                const eById = {};
+                eveningSlots.filter(s => s.zoneId === z.zoneId).forEach(s => { eById[s.slotId] = s; });
+
+                const activeList = (currentShift === 'EVENING' ? eveningSlots : morningSlots)
+                    .filter(s => s.zoneId === z.zoneId);
+
+                activeList.forEach(s => {
+                    const card = document.createElement('div');
+                    card.className = 'slot-card ' + (s.taken ? 'occupied' : 'available');
+
+                    const noEl = document.createElement('div');
+                    noEl.className = 'slot-no';
+                    noEl.textContent = s.slotNo;
+                    card.appendChild(noEl);
+
+                    const badge = document.createElement('span');
+                    badge.className = 'badge ' + (s.taken ? 'badge-warning' : 'badge-success');
+                    badge.textContent = (s.taken ? '\u26A0 ' + lblOccupied : '\u2714 ' + lblAvailable);
+                    card.appendChild(badge);
+
+                    const mSlot = mById[s.slotId];
+                    const eSlot = eById[s.slotId];
+                    const shiftsLine = document.createElement('div');
+                    shiftsLine.className = 'muted mt-1';
+                    shiftsLine.style.fontSize = '0.78rem';
+                    const mTxt = mSlot ? (mSlot.taken ? lblOccupied : lblAvailable) : '-';
+                    const eTxt = eSlot ? (eSlot.taken ? lblOccupied : lblAvailable) : '-';
+                    shiftsLine.textContent = 'AM: ' + mTxt + ' | PM: ' + eTxt;
+                    card.appendChild(shiftsLine);
+
+                    if (s.demandLevel && s.demandLevel !== 'UNKNOWN') {
+                        const demEl = document.createElement('div');
+                        demEl.className = 'muted';
+                        demEl.style.fontSize = '0.78rem';
+                        demEl.textContent = lblAiSlotDemandPrefix + ': ' + localizeLevel(s.demandLevel);
+                        card.appendChild(demEl);
+                    }
+                    grid.appendChild(card);
+                });
+            }
+
+            function aiBadgeClass(level) {
+                if (level === 'HIGH') return 'ai-badge-high';
+                if (level === 'MEDIUM') return 'ai-badge-medium';
+                return 'ai-badge-low';
+            }
+
+            function renderAiInsights() {
+                const panel = document.getElementById('aiInsightsPanel');
+                const restrictedNote = document.getElementById('aiRestrictedNote');
+                const z = zones.find(item => item.zoneId === currentZoneId);
+                if (!panel || !z) return;
+
+                if (!z.vendingAllowed) {
+                    panel.style.display = 'none';
+                    if (restrictedNote) restrictedNote.style.display = '';
+                    return;
+                }
+
+                panel.style.display = '';
+                if (restrictedNote) restrictedNote.style.display = 'none';
+
+                const key = z.zoneId + ':' + currentShift;
+                const opp = opportunityByZoneShift ? opportunityByZoneShift[key] : null;
+
+                const demandVal = document.getElementById('aiDemandValue');
+                const demandMeta = document.getElementById('aiDemandMeta');
+                const compVal = document.getElementById('aiCompetitionValue');
+                const compMeta = document.getElementById('aiCompetitionMeta');
+                const capVal = document.getElementById('aiCapacityValue');
+                const oppVal = document.getElementById('aiOpportunityValue');
+
+                if (opp) {
+                    if (demandVal) {
+                        demandVal.textContent = opp.demandLevel && opp.demandLevel !== 'UNKNOWN'
+                            ? Number(opp.demandScore).toFixed(2) + ' (' + localizeLevel(opp.demandLevel) + ')'
+                            : lblAiUnknown;
+                    }
+                    if (demandMeta) {
+                        demandMeta.textContent = opp.scoredOn
+                            ? lblAiScoredOn + ' ' + opp.scoredOn
+                            : lblAiDemandHint;
+                    }
+                    if (compVal) {
+                        compVal.textContent = localizeLevel(opp.competitionLevel || 'LOW');
+                    }
+                    if (compMeta) {
+                        compMeta.textContent = opp.activeVendors + ' ' + lblAiActive + ' | ' + lblAiRatio + ' ' + Number(opp.competitionRatio).toFixed(2);
+                    }
+                    if (capVal) {
+                        capVal.textContent = opp.availableSlots + ' / ' + opp.totalSlots;
+                    }
+                    if (oppVal) {
+                        oppVal.textContent = opp.opportunityLevel
+                            ? Number(opp.opportunityScore).toFixed(2) + ' (' + localizeLevel(opp.opportunityLevel) + ')'
+                            : lblAiUnknown;
+                    }
+                } else {
+                    if (demandVal) demandVal.textContent = lblAiUnknown;
+                    if (demandMeta) demandMeta.textContent = lblAiDemandHint;
+                    if (compVal) compVal.textContent = localizeLevel('LOW');
+                    if (compMeta) compMeta.textContent = '0 ' + lblAiActive + ' | ' + lblAiRatio + ' 0.00';
+                    if (capVal) capVal.textContent = z.totalSlots + ' / ' + z.totalSlots;
+                    if (oppVal) oppVal.textContent = lblAiUnknown;
+                }
+
+                const catsWrap = document.getElementById('aiCategoriesWrap');
+                const catList = document.getElementById('aiCategoryList');
+                const catEntries = categoryDemandByZoneShift ? (categoryDemandByZoneShift[key] || []) : [];
+                if (catsWrap && catList) {
+                    catList.innerHTML = '';
+                    if (catEntries.length > 0) {
+                        catsWrap.style.display = '';
+                        catEntries.forEach(c => {
+                            const li = document.createElement('li');
+                            li.className = 'ai-cat-row';
+                            const nameSpan = document.createElement('span');
+                            nameSpan.textContent = c.category;
+                            const badgeSpan = document.createElement('span');
+                            badgeSpan.className = 'badge ' + aiBadgeClass(c.demandLevel);
+                            badgeSpan.textContent = Number(c.demandScore).toFixed(2) + ' (' + localizeLevel(c.demandLevel) + ')';
+                            li.appendChild(nameSpan);
+                            li.appendChild(badgeSpan);
+                            catList.appendChild(li);
+                        });
+                    } else {
+                        catsWrap.style.display = 'none';
+                    }
+                }
+            }
+
+            function selectZone(zoneId, panMap) {
+                const z = zones.find(item => item.zoneId === zoneId);
+                if (!z) return;
+                currentZoneId = zoneId;
+
+                document.querySelectorAll('.zone-select-btn').forEach(btn => {
+                    btn.classList.toggle('active', Number(btn.dataset.zoneId) === zoneId);
+                });
+
+                document.getElementById('panelZoneTitle').textContent = (z.code || ('Z-' + z.zoneId)) + ' — ' + z.name;
+                const badge = document.getElementById('panelZoneBadge');
+                badge.className = 'badge ' + (z.vendingAllowed ? 'badge-success' : 'badge-danger');
+                badge.textContent = z.vendingAllowed ? 'Vending Enabled' : 'Restricted';
+
+                document.getElementById('panelAreaType').textContent = z.areaType;
+                document.getElementById('panelSlotCount').textContent = z.totalSlots;
+                document.getElementById('panelArea').textContent = z.area || z.name;
+                document.getElementById('panelLandmark').textContent = z.landmark || 'N/A';
+
+                const coordsWrap = document.getElementById('panelCoordsWrap');
+                if (z.latitude != null && z.longitude != null) {
+                    if (coordsWrap) coordsWrap.style.display = '';
+                    const coordsEl = document.getElementById('panelCoords');
+                    if (coordsEl) coordsEl.textContent = z.latitude + ', ' + z.longitude;
+                } else if (coordsWrap) {
+                    coordsWrap.style.display = 'none';
+                }
+
+                const cats = z.allowedCategories ? Array.from(z.allowedCategories) : [];
+                document.getElementById('panelCategories').textContent =
+                    cats.length > 0 ? cats.join(', ') : 'None (Restricted)';
+
+                document.getElementById('restrictedBanner').style.display = z.vendingAllowed ? 'none' : '';
+                document.getElementById('applyCtaWrap').style.display = z.vendingAllowed ? '' : 'none';
+                document.getElementById('slotExplorerZoneName').textContent = zoneDisplayNames[z.zoneId] || z.name;
+
+                if (map) {
+                    if (panMap && z.latitude != null && z.longitude != null) {
+                        map.setView([z.latitude, z.longitude], 15);
+                        if (markersByZone[z.zoneId]) {
+                            markersByZone[z.zoneId].openPopup();
+                        }
+                    } else if (z.latitude == null || z.longitude == null) {
+                        map.closePopup();
+                    }
+                }
+                updateShiftLinks();
+                renderSlotGrid();
+                renderAiInsights();
+            }
+
+            document.querySelectorAll('.zone-select-btn').forEach(btn => {
+                btn.addEventListener('click', e => {
+                    e.preventDefault();
+                    selectZone(Number(btn.dataset.zoneId), true);
+                });
+            });
+
+            document.querySelectorAll('.shift-btn').forEach(btn => {
+                btn.addEventListener('click', e => {
+                    e.preventDefault();
+                    currentShift = btn.dataset.shift;
+                    document.querySelectorAll('.shift-btn').forEach(b => {
+                        b.classList.toggle('active', b.dataset.shift === currentShift);
+                    });
+                    renderSlotGrid();
+                    renderAiInsights();
+                });
+            });
+
+            initMap();
+            updateShiftLinks();
+            renderSlotGrid();
+            renderAiInsights();
+        })();
+    </script>
+</th:block>
+</body>
+</html>

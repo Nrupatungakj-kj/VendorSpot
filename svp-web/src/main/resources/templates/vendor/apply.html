@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{apply.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{apply.heading}">Apply for Vending Permit</h1>
+            <p class="page-subtitle">
+                <span th:text="#{vendor.dash.category} + ':'">Category:</span>
+                <strong th:text="${vendor.category.emoji + ' ' + @mapUtil.localizedCategory(vendor.category, #locale)}">Category</strong> &bull;
+                <span th:text="#{apply.subtitle}">Choose an active allocation window, preferred micro-zone, and up to two ranked slot choices.</span>
+            </p>
+        </div>
+        <a th:href="@{/vendor/applications}" class="btn btn-outline" th:text="#{vendor.dash.appsBtn}">My Applications</a>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <div th:if="${activePermit != null}" class="alert alert-info">
+        <span th:text="#{vendor.dash.activePermit} + ':'">Active Digital Permit:</span>
+        (<strong th:text="${activePermit.permitNumber}">SVP</strong>)
+        <strong th:text="${activePermit.expiryDate}">Date</strong>.
+        <a th:href="@{/vendor/permit}" th:text="#{vendor.dash.permitBtn}">Digital Permit</a>
+    </div>
+
+    <div th:if="${mysqlMode}" class="grid-2">
+        <section class="card">
+            <h2 class="card-title" th:text="#{apply.heading}">P1 Allocation Application Form</h2>
+            <form id="p1ApplyForm" th:action="@{/vendor/apply}" method="post" enctype="multipart/form-data">
+                <div class="form-group">
+                    <div th:if="${#lists.isEmpty(windows)}" class="alert alert-warning">
+                        No allocation window is currently open. Please check back later or contact the municipal admin.
+                    </div>
+                    <label for="windowId" th:text="#{apply.window} + ' *'">Allocation Window *</label>
+                    <select id="windowId" name="windowId" class="form-control form-control-lg" required>
+                        <option value="" th:text="#{apply.window.select}">-- Select Open Allocation Window --</option>
+                        <option th:each="w : ${windows}" th:value="${w.windowId}"
+                                th:text="${w.name + ' (' + w.permitStart + ' ' + #messages.msg('verify.to') + ' ' + w.permitEnd + ')'}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="p1PreferredZoneId" th:text="#{apply.preferredZone}">Preferred Zone (Optional)</label>
+                    <select id="p1PreferredZoneId" name="preferredZoneId" class="form-control">
+                        <option value="" th:text="#{apply.preferredZone.select}">-- Any Eligible Zone --</option>
+                        <option th:each="z : ${zones}" th:value="${z.zoneId}"
+                                th:text="${@mapUtil.localizedZoneName(z.name, #locale) + ' (' + z.areaType + ')'}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label th:text="#{apply.choice1} + ' *'">1st Preference Slot &amp; Shift *</label>
+                    <div class="grid-2">
+                        <select id="slot1" name="slotId" class="form-control" required>
+                            <option value="" th:text="#{apply.slot.select}">-- Select Slot --</option>
+                            <option th:each="s : ${morningSlots}" th:value="${s.slotId}"
+                                    th:disabled="${s.taken}"
+                                    th:text="${@mapUtil.localizedZoneName(s.zoneName, #locale) + ' - ' + s.slotNo + ' (' + (s.taken ? #messages.msg('apply.slot.taken') : #messages.msg('apply.slot.available')) + ')'}"></option>
+                        </select>
+                        <select id="shift1" name="shift" class="form-control" required>
+                            <option value="MORNING" th:text="#{apply.shift.morning}">MORNING</option>
+                            <option value="EVENING" th:text="#{apply.shift.evening}">EVENING</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label th:text="#{apply.choice2}">2nd Preference Slot &amp; Shift (Optional)</label>
+                    <div class="grid-2">
+                        <select id="slot2" name="slotId" class="form-control">
+                            <option value="" th:text="#{apply.slot.select}">-- Optional 2nd Slot --</option>
+                            <option th:each="s : ${eveningSlots}" th:value="${s.slotId}"
+                                    th:disabled="${s.taken}"
+                                    th:text="${@mapUtil.localizedZoneName(s.zoneName, #locale) + ' - ' + s.slotNo + ' (' + (s.taken ? #messages.msg('apply.slot.taken') : #messages.msg('apply.slot.available')) + ')'}"></option>
+                        </select>
+                        <select id="shift2" name="shift" class="form-control">
+                            <option value="EVENING" th:text="#{apply.shift.evening}">EVENING</option>
+                            <option value="MORNING" th:text="#{apply.shift.morning}">MORNING</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Hidden shift-specific slot option templates for reactive switching -->
+                <select id="tplMorningSlots" hidden aria-hidden="true">
+                    <option value="" th:text="#{apply.slot.select}">-- Select Slot --</option>
+                    <option th:each="s : ${morningSlots}" th:value="${s.slotId}"
+                            th:disabled="${s.taken}"
+                            th:text="${@mapUtil.localizedZoneName(s.zoneName, #locale) + ' - ' + s.slotNo + ' (' + (s.taken ? #messages.msg('apply.slot.taken') : #messages.msg('apply.slot.available')) + ')'}"></option>
+                </select>
+                <select id="tplEveningSlots" hidden aria-hidden="true">
+                    <option value="" th:text="#{apply.slot.select}">-- Select Slot --</option>
+                    <option th:each="s : ${eveningSlots}" th:value="${s.slotId}"
+                            th:disabled="${s.taken}"
+                            th:text="${@mapUtil.localizedZoneName(s.zoneName, #locale) + ' - ' + s.slotNo + ' (' + (s.taken ? #messages.msg('apply.slot.taken') : #messages.msg('apply.slot.available')) + ')'}"></option>
+                </select>
+
+                <div class="form-group">
+                    <label for="p1StallDetails" th:text="#{apply.stallDetails}">Stall Setup &amp; Goods (max 500 chars)</label>
+                    <textarea id="p1StallDetails" name="stallDetails" class="form-control" maxlength="500"
+                              th:placeholder="#{apply.stallDetails.placeholder}"
+                              placeholder="Describe your stall setup and goods..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="p1Document" th:text="#{apply.document}">Optional Supporting Document (max 5 MB: PDF, JPG, PNG, TXT)</label>
+                    <input id="p1Document" name="document" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.txt"/>
+                    <p class="muted mt-1" th:text="#{apply.document.hint}">Optional supporting document for officer review.</p>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg" th:disabled="${activePermit != null or #lists.isEmpty(windows)}" th:text="#{apply.submit}">Submit P1 Application</button>
+            </form>
+            <script>
+                (function () {
+                    var form = document.getElementById('p1ApplyForm');
+                    if (!form) return;
+                    var DRAFT_KEY = 'vendorspot_apply_draft';
+                    var tplM = document.getElementById('tplMorningSlots');
+                    var tplE = document.getElementById('tplEveningSlots');
+                    var slot1 = document.getElementById('slot1');
+                    var shift1 = document.getElementById('shift1');
+                    var slot2 = document.getElementById('slot2');
+                    var shift2 = document.getElementById('shift2');
+                    var windowEl = document.getElementById('windowId');
+                    var zoneEl = document.getElementById('p1PreferredZoneId');
+                    var stallEl = document.getElementById('p1StallDetails');
+
+                    function syncSlotOptions(slotSelect, shiftSelect, desiredVal) {
+                        var tpl = (shiftSelect.value === 'EVENING') ? tplE : tplM;
+                        if (!tpl) return;
+                        var prev = desiredVal !== undefined ? desiredVal : slotSelect.value;
+                        slotSelect.innerHTML = tpl.innerHTML;
+                        if (prev) {
+                            var opt = Array.prototype.find.call(slotSelect.options, function (o) {
+                                return o.value === prev && !o.disabled;
+                            });
+                            slotSelect.value = opt ? prev : '';
+                        }
+                    }
+
+                    function saveDraft() {
+                        try {
+                            sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+                                windowId: windowEl ? windowEl.value : '',
+                                preferredZoneId: zoneEl ? zoneEl.value : '',
+                                shift1: shift1 ? shift1.value : 'MORNING',
+                                slot1: slot1 ? slot1.value : '',
+                                shift2: shift2 ? shift2.value : 'EVENING',
+                                slot2: slot2 ? slot2.value : '',
+                                stallDetails: stallEl ? stallEl.value : ''
+                            }));
+                        } catch (e) {}
+                    }
+
+                    try {
+                        var raw = sessionStorage.getItem(DRAFT_KEY);
+                        if (raw) {
+                            var d = JSON.parse(raw);
+                            if (windowEl && d.windowId) windowEl.value = d.windowId;
+                            if (zoneEl && d.preferredZoneId) zoneEl.value = d.preferredZoneId;
+                            if (shift1 && d.shift1) shift1.value = d.shift1;
+                            if (shift2 && d.shift2) shift2.value = d.shift2;
+                            syncSlotOptions(slot1, shift1, d.slot1);
+                            syncSlotOptions(slot2, shift2, d.slot2);
+                            if (stallEl && d.stallDetails) stallEl.value = d.stallDetails;
+                        }
+                    } catch (e) {}
+
+                    if (shift1 && slot1) {
+                        shift1.addEventListener('change', function () {
+                            syncSlotOptions(slot1, shift1);
+                            saveDraft();
+                        });
+                    }
+                    if (shift2 && slot2) {
+                        shift2.addEventListener('change', function () {
+                            syncSlotOptions(slot2, shift2);
+                            saveDraft();
+                        });
+                    }
+                    [windowEl, zoneEl, slot1, slot2, stallEl].forEach(function (el) {
+                        if (el) {
+                            el.addEventListener('change', saveDraft);
+                            el.addEventListener('input', saveDraft);
+                        }
+                    });
+                    form.addEventListener('submit', function () {
+                        try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {}
+                    });
+                })();
+            </script>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title" th:text="#{apply.zonesTable.title}">Zones &amp; Permitted Categories</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th th:text="#{apply.zonesTable.zone}">Zone</th>
+                        <th th:text="#{apply.zonesTable.slots}">Slots</th>
+                        <th th:text="#{apply.zonesTable.categories}">Allowed Categories</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="z : ${zones}">
+                        <td th:text="${@mapUtil.localizedZoneName(z.name, #locale)}">Zone</td>
+                        <td th:text="${z.totalSlots + ' (' + z.occupiedSlotShifts + ' ' + #messages.msg('map.occupied') + ')'}">0</td>
+                        <td>
+                            <span th:each="cat : ${z.allowedCategories}"
+                                  class="badge badge-info" style="margin:0.15rem 0.25rem 0.15rem 0;"
+                                  th:text="${@mapUtil.localizedCategoryName(cat, #locale)}">Category</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div th:unless="${mysqlMode}" class="grid-2">
+        <section class="card">
+            <h2 class="card-title">Permit Application Form</h2>
+            <form th:action="@{/vendor/apply}" th:object="${applicationDto}" method="post" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="preferredZoneId">&#x1F4CD; Preferred Microzone *</label>
+                    <select id="preferredZoneId" th:field="*{preferredZoneId}" class="form-control form-control-lg" required>
+                        <option value="">-- Select an Active Microzone --</option>
+                        <option th:each="zone : ${zones}"
+                                th:value="${zone.id}"
+                                th:with="occ=${occupancyMap[zone.id] ?: 0}, eligible=${zone.allowedCategories.contains(vendor.category)}"
+                                th:text="${zone.code + ' - ' + zone.name + ' (' + occ + '/' + zone.capacity + ' spots' + (eligible ? '' : ' - Category Not Allowed') + ')'}">
+                        </option>
+                    </select>
+                    <div class="field-error" th:if="${#fields.hasErrors('preferredZoneId')}" th:errors="*{preferredZoneId}"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="stallDetails">&#x1F6D2; What are you selling &amp; stall type? *</label>
+                    <textarea id="stallDetails" th:field="*{stallDetails}" class="form-control" required
+                              placeholder="e.g. Pushcart selling fresh vegetables and greens, 5ft x 3ft..."></textarea>
+                    <div class="field-error" th:if="${#fields.hasErrors('stallDetails')}" th:errors="*{stallDetails}"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="document">&#x1F4C4; Optional Supporting Document (if available, max 5 MB)</label>
+                    <input id="document" name="document" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.txt"/>
+                    <p class="muted mt-1">Have no documents? No problem &mdash; leave this empty and submit directly.</p>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg" th:disabled="${activePermit != null}">Submit Permit Application</button>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2 class="card-title">Zone Eligibility &amp; Capacity</h2>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Zone</th>
+                        <th>Occupancy</th>
+                        <th>Eligibility</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="zone : ${zones}">
+                        <td>
+                            <strong th:text="${zone.name}">Zone</strong><br/>
+                            <span class="muted" th:text="${zone.area}">Area</span>
+                        </td>
+                        <td th:with="occ=${occupancyMap[zone.id] ?: 0}">
+                            <span th:text="${occ} + ' / ' + ${zone.capacity}">0/10</span><br/>
+                            <span th:if="${occ >= zone.capacity}" class="badge badge-warning">Full (Waitlist)</span>
+                            <span th:if="${occ < zone.capacity}" class="badge badge-success">Spots Available</span>
+                        </td>
+                        <td>
+                            <span th:if="${zone.allowedCategories.contains(vendor.category)}" class="badge badge-success">Eligible</span>
+                            <span th:if="${!zone.allowedCategories.contains(vendor.category)}" class="badge badge-danger">Not Allowed</span>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

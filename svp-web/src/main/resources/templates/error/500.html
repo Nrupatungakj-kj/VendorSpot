@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{err.500.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <div class="auth-box card" style="text-align:center;">
+        <span class="badge badge-danger">HTTP 500</span>
+        <h1 class="mt-1" th:text="${errorTitle ?: #messages.msg('err.500.heading')}">Server Error</h1>
+        <p class="muted" th:text="${errorMessage ?: #messages.msg('err.500.msg')}">Error</p>
+        <a th:href="@{/}" class="btn btn-primary mt-1" th:text="#{err.500.btn}">Go Home</a>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

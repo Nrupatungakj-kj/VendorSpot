@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{insp.verif.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+    <section class="card">
+        <h1 th:text="#{insp.verif.heading}">Vendor Verification &amp; Exception Review Queue</h1>
+        <p class="muted" th:text="#{insp.verif.subtitle}">Pending and flagged vendor profiles awaiting Admin or Inspector review.</p>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{insp.verif.col.id}">Vendor ID</th>
+                    <th th:text="#{insp.verif.col.code}">Code</th>
+                    <th th:text="#{insp.verif.col.name}">Name</th>
+                    <th th:text="#{insp.verif.col.category}">Category</th>
+                    <th th:text="#{insp.verif.col.status}">Status</th>
+                    <th th:text="#{insp.verif.col.reviewState}">Review State</th>
+                    <th th:text="#{insp.verif.col.riskFlags}">Risk Flags</th>
+                    <th th:text="#{insp.verif.col.vouches}">Valid Vouches</th>
+                    <th th:text="#{insp.verif.col.actions}">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="v : ${vendors}">
+                    <td th:text="${v.vendorId}">1</td>
+                    <td th:text="${v.vendorCode}">VND</td>
+                    <td th:text="${v.fullName}">Name</td>
+                    <td th:text="${@mapUtil.localizedCategoryName(v.category, #locale)}">Category</td>
+                    <td th:text="${@mapUtil.localizedStatus(v.verification, #locale)}">PENDING</td>
+                    <td th:text="${@mapUtil.localizedStatus(v.reviewState, #locale)}">NEW</td>
+                    <td th:text="${v.riskFlags != null ? v.riskFlags : '-'}">-</td>
+                    <td th:text="${v.validVouches}">0</td>
+                    <td>
+                        <form th:action="@{/inspector/verification/{id}/verify(id=${v.vendorId})}" method="post" style="display:inline-block;">
+                            <input type="text" name="reason" th:placeholder="#{insp.verif.verifyNote}" placeholder="Verification note" required/>
+                            <button type="submit" class="btn btn-accent btn-sm" th:text="#{insp.verif.verifyBtn}">Verify</button>
+                        </form>
+                        <form th:action="@{/inspector/verification/{id}/reject(id=${v.vendorId})}" method="post" style="display:inline-block;">
+                            <input type="text" name="reason" th:placeholder="#{insp.verif.rejectNote}" placeholder="Rejection reason" required/>
+                            <button type="submit" class="btn btn-danger btn-sm" th:text="#{insp.verif.rejectBtn}">Reject</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

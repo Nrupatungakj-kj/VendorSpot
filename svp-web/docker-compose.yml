@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vendor-permit-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vendor_permit_db
+      POSTGRES_USER: vendor_app
+      POSTGRES_PASSWORD: vendor_app_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vendor_app -d vendor_permit_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: street-vendor-permit-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/vendor_permit_db
+      SPRING_DATASOURCE_USERNAME: vendor_app
+      SPRING_DATASOURCE_PASSWORD: vendor_app_password
+      ADMIN_EMAIL: admin@municipality.gov
+      ADMIN_PASSWORD: ChangeMeStrongPassword123
+
+volumes:
+  postgres_data:

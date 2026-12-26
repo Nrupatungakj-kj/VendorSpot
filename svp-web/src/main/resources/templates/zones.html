@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{zones.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{zones.title}">Municipal Microzones Directory</h1>
+            <p class="page-subtitle" th:text="#{zones.subtitle}">Live zone capacities, landmarks, coordinates, and spot availability.</p>
+        </div>
+        <div class="inline-form">
+            <a th:href="@{/zones/map}" class="btn btn-outline" th:text="#{zones.viewMap}">Open Zones Map</a>
+            <a th:href="@{/vendor/apply}" class="btn btn-primary" th:text="#{home.hero.apply}">Apply for a Zone Permit</a>
+        </div>
+    </div>
+
+    <div class="grid-3">
+        <div class="card" th:each="zone : ${zones}">
+            <div class="card-title">
+                <span th:text="${zone.code} + ' — ' + ${@mapUtil.localizedZoneName(zone.name, #locale)}">Zone</span>
+                <span class="badge"
+                      th:classappend="${zone.status.name() == 'ACTIVE'} ? 'badge-success' : (${zone.status.name() == 'MAINTENANCE'} ? 'badge-warning' : 'badge-neutral')"
+                      th:text="${@mapUtil.localizedStatus(zone.status.name(), #locale)}">Active</span>
+            </div>
+            <p class="muted mb-1"><strong th:text="#{zones.area} + ':'">Area:</strong> <span th:text="${@mapUtil.localizedZoneArea(zone.area, #locale)}">Area</span></p>
+            <p class="muted mb-1" th:if="${zone.landmark}"><strong th:text="#{map.landmark} + ':'">Landmark:</strong> <span th:text="${@mapUtil.localizedZoneLandmark(zone.landmark, #locale)}">Landmark</span></p>
+            <p class="muted mb-1" th:if="${zone.description}" th:text="${@mapUtil.localizedZoneDescription(zone.description, #locale)}">Description</p>
+            <div class="mb-2">
+                <span class="muted"><strong th:text="#{zones.categories} + ':'">Allowed Categories:</strong></span><br/>
+                <span th:each="cat : ${zone.allowedCategories}"
+                      class="badge badge-info"
+                      style="margin: 0.25rem 0.25rem 0 0;"
+                      th:text="${cat.emoji + ' ' + @mapUtil.localizedCategory(cat, #locale)}">Category</span>
+            </div>
+            <div th:with="occ=${occupancyMap[zone.id] ?: 0}, pct=${zone.capacity > 0 ? (occ * 100 / zone.capacity) : 0}" class="mb-2">
+                <div style="display:flex; justify-content:space-between; font-size:0.86rem; font-weight:600;">
+                    <span th:text="#{map.occupied} + ': ' + ${occ} + ' / ' + ${zone.capacity}">0/10</span>
+                    <span th:text="${pct} + '%'">0%</span>
+                </div>
+                <div class="progress">
+                    <div class="progress-bar"
+                         th:classappend="${occ >= zone.capacity} ? 'full' : ''"
+                         th:style="'width:' + ${pct > 100 ? 100 : pct} + '%'"></div>
+                </div>
+            </div>
+            <a th:if="${zone.hasCoordinates()}" th:href="@{/zones/map(zoneId=${zone.id})}" class="btn btn-outline btn-sm" th:text="#{zones.viewMap}">Show on Map</a>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

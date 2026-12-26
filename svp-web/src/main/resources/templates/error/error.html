@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{err.generic.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+<main class="container">
+    <div class="auth-box card" style="text-align:center;">
+        <span class="badge badge-warning" th:text="'HTTP ' + (${status ?: 400})">Error</span>
+        <h1 class="mt-1" th:text="${errorTitle ?: #messages.msg('err.generic.heading')}">Error</h1>
+        <p class="muted" th:text="${errorMessage ?: #messages.msg('err.generic.msg')}">Error message</p>
+        <a th:href="@{/dashboard}" class="btn btn-primary mt-1" th:text="#{err.generic.btn}">Back to Dashboard</a>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

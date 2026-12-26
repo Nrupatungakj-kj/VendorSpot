@@ -1,8 +1,20 @@
 target/
+**/target/
 src/main/resources/db.properties
+**/src/main/resources/db.properties
 .idea/
 .vscode/
 *.class
 *.iml
 .DS_Store
 src/test/resources/db.properties
+**/src/test/resources/db.properties
+
+# Python virtual environments, caches, and ML model binaries
+ml/.venv/
+**/__pycache__/
+*.pyc
+*.joblib
+
+# Local environment & secret files
+.env*

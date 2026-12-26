@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{fragments/layout :: head(#{home.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="hero">
+        <h1 th:text="#{hero.title}">Transparent Digital Permits &amp; Microzone Allocation for Street Vendors</h1>
+        <p th:text="#{hero.subtitle}">
+            Simple mobile-PIN registration, photo identity, microzone maps, 1-year digital permits, bilingual stall certificates, and fair spot allocation.
+        </p>
+        <div class="hero-actions">
+            <a sec:authorize="!isAuthenticated()" th:href="@{/register(reset=true)}" class="btn btn-light btn-lg" th:text="#{hero.registerBtn}">Register as Street Vendor</a>
+            <a sec:authorize="!isAuthenticated()" th:href="@{/login}" class="btn btn-accent btn-lg" th:text="#{hero.signInBtn}">Sign In to Portal</a>
+            <a sec:authorize="isAuthenticated()" th:href="@{/dashboard}" class="btn btn-light btn-lg" th:text="#{nav.dashboard}">Go to My Dashboard</a>
+            <a th:href="@{/zones/map}" class="btn btn-outline btn-lg" th:text="#{hero.mapBtn}">View Zones Map</a>
+        </div>
+    </section>
+
+    <section class="grid-4">
+        <div class="stat-card">
+            <div class="stat-label" th:text="#{home.stats.vendors}">Registered Vendors</div>
+            <div class="stat-value" th:text="${stats.totalVendors}">0</div>
+        </div>
+        <div class="stat-card accent">
+            <div class="stat-label" th:text="#{home.stats.permits}">Active Permits</div>
+            <div class="stat-value" th:text="${stats.activePermits}">0</div>
+            <div class="stat-note" th:text="${stats.totalCapacity} + ' ' + #{home.stats.slots}">0 spots</div>
+        </div>
+        <div class="stat-card warning">
+            <div class="stat-label" th:text="#{home.stats.zones}">Active Micro-Zones</div>
+            <div class="stat-value" th:text="${#lists.size(zones)}">0</div>
+        </div>
+        <div class="stat-card success">
+            <div class="stat-label" th:text="#{home.stats.slots}">Vending Slots</div>
+            <div class="stat-value" th:text="${stats.occupancyPercent} + '%'">0%</div>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-title">
+            <span th:text="#{zones.title}">Active Municipal Microzones</span>
+            <div class="inline-form">
+                <a th:href="@{/zones/map}" class="btn btn-primary btn-sm" th:text="#{home.hero.map}">Open Zones Map</a>
+                <a th:href="@{/zones}" class="btn btn-outline btn-sm" th:text="#{home.hero.zones}">View All Microzones</a>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{zones.code}">Code</th>
+                    <th th:text="#{zones.name}">Microzone Name</th>
+                    <th th:text="#{zones.area}">Area &amp; Landmark</th>
+                    <th th:text="#{zones.categories}">Allowed Categories</th>
+                    <th th:text="#{zones.slots}">Occupancy</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(zones)}">
+                    <td colspan="5" class="muted" th:text="#{zones.empty}">No active microzones configured yet.</td>
+                </tr>
+                <tr th:each="zone : ${zones}">
+                    <td><strong th:text="${zone.code}">MZ-01</strong></td>
+                    <td>
+                        <strong th:text="${@mapUtil.localizedZoneName(zone.name, #locale)}">Zone Name</strong><br/>
+                        <a th:if="${zone.hasCoordinates()}" th:href="@{/zones/map(zoneId=${zone.id})}" class="muted" th:text="#{home.hero.map}">View on map</a>
+                    </td>
+                    <td>
+                        <span th:text="${@mapUtil.localizedZoneArea(zone.area, #locale)}">Area</span><br/>
+                        <span class="muted" th:if="${zone.landmark}" th:text="${@mapUtil.localizedZoneLandmark(zone.landmark, #locale)}">Landmark</span>
+                    </td>
+                    <td>
+                        <span th:each="cat : ${zone.allowedCategories}"
+                              class="badge badge-info"
+                              style="margin-right: 0.25rem;"
+                              th:text="${cat.emoji + ' ' + @mapUtil.localizedCategory(cat, #locale)}">Category</span>
+                    </td>
+                    <td>
+                        <span th:with="occ=${occupancyMap[zone.id] ?: 0}"
+                              th:text="${occ} + ' / ' + ${zone.capacity}">0 / 10</span>
+                        <span th:if="${(occupancyMap[zone.id] ?: 0) >= zone.capacity}" class="badge badge-warning" th:text="#{map.occupied}">Full</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{vendor.violations.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{vendor.violations.heading}">Violations &amp; Fines</h1>
+            <p class="page-subtitle" th:text="#{vendor.violations.subtitle}">Inspection notices and penalties recorded against your vendor profile.</p>
+        </div>
+        <a th:href="@{/vendor/complaints}" class="btn btn-outline" th:text="#{vendor.complaints.newTitle}">File an Appeal</a>
+    </div>
+
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{vendor.violations.col.date}">Date</th>
+                    <th th:text="#{vendor.violations.col.type}">Violation Type</th>
+                    <th th:text="#{zones.name}">Inspected Zone</th>
+                    <th th:text="#{vendor.permit.col.number}">Permit Ref</th>
+                    <th th:text="#{vendor.violations.col.fine}">Fine Amount</th>
+                    <th th:text="#{vendor.violations.col.status}">Fine Status</th>
+                    <th th:text="#{vendor.violations.col.details}">Remarks</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(violations)}">
+                    <td colspan="7" class="muted" th:text="#{vendor.violations.empty}">No violations recorded. Keep following microzone regulations!</td>
+                </tr>
+                <tr th:each="v : ${violations}">
+                    <td th:text="${#temporals.format(v.recordedAt, 'dd MMM yyyy HH:mm')}">Date</td>
+                    <td th:text="${v.violationType.displayName}">Type</td>
+                    <td th:text="${v.inspectedZone != null ? @mapUtil.localizedZoneName(v.inspectedZone.name, #locale) : 'N/A'}">Zone</td>
+                    <td><code th:text="${v.permit != null ? v.permit.permitNumber : 'N/A'}">SVP</code></td>
+                    <td><strong th:text="'₹' + ${v.fineAmount}">₹0.00</strong></td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${v.fineStatus.name() == 'PAID'} ? 'badge-success' : (${v.fineStatus.name() == 'WAIVED'} ? 'badge-info' : 'badge-danger')"
+                              th:text="${@mapUtil.localizedStatus(v.fineStatus.name(), #locale)}">Unpaid</span>
+                    </td>
+                    <td th:text="${v.remarks}">Remarks</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

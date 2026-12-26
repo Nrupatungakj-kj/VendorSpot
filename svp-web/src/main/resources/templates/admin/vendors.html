@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(#{admin.vendors.title})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: navbar}"></header>
+
+<main class="container">
+    <div class="page-header">
+        <div>
+            <h1 th:text="#{admin.vendors.heading}">Registered Vendors</h1>
+            <p class="page-subtitle" th:text="#{admin.vendors.subtitle}">Search vendors, inspect verification status, download stall PDFs, or manage access.</p>
+        </div>
+        <form th:action="@{/admin/vendors}" method="get" class="inline-form">
+            <input type="text" name="q" th:value="${query}" class="form-control" th:placeholder="#{admin.vendors.title}" placeholder="Search name, Vendor ID, mobile..."/>
+            <button type="submit" class="btn btn-primary" th:text="#{admin.apps.loadWindow}">Search</button>
+            <a th:if="${!#strings.isEmpty(query)}" th:href="@{/admin/vendors}" class="btn btn-outline" th:text="#{map.reset}">Reset</a>
+        </form>
+    </div>
+
+    <div th:replace="~{fragments/layout :: alerts}"></div>
+
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{verify.noPhoto}">Photo</th>
+                    <th th:text="#{vendor.dash.code}">Vendor &amp; ID</th>
+                    <th th:text="#{vendor.dash.category}">Category</th>
+                    <th th:text="#{vendor.dash.verification}">Verification</th>
+                    <th th:text="#{zones.area}">Location / Stall</th>
+                    <th th:text="#{zones.status}">Status</th>
+                    <th th:text="#{insp.verif.col.actions}">Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(vendors)}">
+                    <td colspan="7" class="muted">No vendors found.</td>
+                </tr>
+                <tr th:each="v : ${vendors}">
+                    <td>
+                        <img th:if="${v.hasPhoto()}" th:src="@{'/verify/' + ${v.vendorCode} + '/photo'}"
+                             alt="Photo" class="vendor-photo-thumb"/>
+                        <span th:if="${!v.hasPhoto()}" class="muted">-</span>
+                    </td>
+                    <td>
+                        <strong th:text="${v.user.name}">Name</strong><br/>
+                        <code th:text="${v.vendorCode}">VND</code><br/>
+                        <span class="muted" th:text="${v.user.phone}">Phone</span>
+                        <span th:if="${v.idNumber}" class="muted" th:text="' &bull; ID: ' + ${v.idNumber}"></span>
+                    </td>
+                    <td th:text="${v.category.emoji + ' ' + v.category.displayName}">Category</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${v.verificationStatus.name() == 'FIELD_VERIFIED'} ? 'badge-success' : (${v.verificationStatus.name() == 'VOUCHED'} ? 'badge-info' : 'badge-warning')"
+                              th:text="${v.verificationStatus.displayName}">Status</span>
+                    </td>
+                    <td>
+                        <span th:text="${v.businessName ?: '-'}">Stall</span><br/>
+                        <span class="muted" th:if="${v.ward}" th:text="${v.ward}">Ward</span>
+                        <span class="muted" th:if="${v.landmark}" th:text="' (' + ${v.landmark} + ')'"></span>
+                    </td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${v.user.enabled} ? 'badge-success' : 'badge-danger'"
+                              th:text="${v.user.enabled} ? 'Active' : 'Suspended'">Active</span>
+                    </td>
+                    <td>
+                        <div class="inline-form">
+                            <a th:href="@{'/verify/' + ${v.vendorCode}}" class="btn btn-outline btn-sm">Verify Page</a>
+                            <a th:if="${activePermitMap[v.id]}"
+                               th:href="@{'/permits/certificate/' + ${v.vendorCode}}"
+                               class="btn btn-success btn-sm">PDF Cert</a>
+                            <form th:action="@{'/admin/vendors/' + ${v.user.id} + '/toggle-status'}" method="post">
+                                <button type="submit"
+                                        class="btn btn-sm"
+                                        th:classappend="${v.user.enabled} ? 'btn-danger' : 'btn-primary'"
+                                        th:text="${v.user.enabled} ? 'Suspend' : 'Activate'">Toggle</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
