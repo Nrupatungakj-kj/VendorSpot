@@ -202,6 +202,9 @@ public class VendorController {
                 if (choices.isEmpty()) {
                     throw new IllegalArgumentException("Please select at least one slot and shift preference.");
                 }
+                if (new java.util.HashSet<>(choices).size() < choices.size()) {
+                    throw new IllegalArgumentException("1st and 2nd preference cannot be the same slot and shift.");
+                }
 
                 byte[] docBytes = null;
                 String docName = null;

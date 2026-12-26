@@ -31,6 +31,7 @@ import com.svp.model.DrawResult;
 import com.svp.model.Shift;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -43,6 +44,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.time.LocalDate;
 
 import java.util.HashMap;
 import java.util.List;
@@ -305,6 +308,29 @@ public class AdminController {
         model.addAttribute("statuses", ApplicationStatus.values());
         model.addAttribute("occupancyMap", microzoneService.getOccupancyMap());
         return "admin/applications";
+    }
+
+    @PostMapping("/windows")
+    @PreAuthorize("hasRole('ADMIN')")
+    public String createOpenWindow(@RequestParam("name") String name,
+                                   @RequestParam("permitStart") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate permitStart,
+                                   @RequestParam("permitEnd") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate permitEnd,
+                                   @AuthenticationPrincipal CustomUserDetails adminUser,
+                                   RedirectAttributes redirectAttributes) {
+        AdminAllocationService alloc = adminAllocationServiceProvider.getIfAvailable();
+        if (alloc == null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "P1 allocation service is only active in MySQL integration mode.");
+            return "redirect:/admin/applications";
+        }
+        try {
+            int windowId = alloc.createOpenWindow(name, permitStart, permitEnd, adminUser.getUserId().intValue());
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Opened new allocation window #" + windowId + " (" + name.trim() + ").");
+            return "redirect:/admin/applications?windowId=" + windowId;
+        } catch (BusinessRuleException | java.sql.SQLException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/admin/applications";
+        }
     }
 
     @PostMapping("/draw")

@@ -31,6 +31,9 @@
             <h2 class="card-title" th:text="#{apply.heading}">P1 Allocation Application Form</h2>
             <form id="p1ApplyForm" th:action="@{/vendor/apply}" method="post" enctype="multipart/form-data">
                 <div class="form-group">
+                    <div th:if="${#lists.isEmpty(windows)}" class="alert alert-warning">
+                        No allocation window is currently open. Please check back later or contact the municipal admin.
+                    </div>
                     <label for="windowId" th:text="#{apply.window} + ' *'">Allocation Window *</label>
                     <select id="windowId" name="windowId" class="form-control form-control-lg" required>
                         <option value="" th:text="#{apply.window.select}">-- Select Open Allocation Window --</option>
@@ -102,7 +105,7 @@
                     <input id="p1Document" name="document" type="file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.txt"/>
                     <p class="muted mt-1" th:text="#{apply.document.hint}">Optional supporting document for officer review.</p>
                 </div>
-                <button type="submit" class="btn btn-primary btn-lg" th:disabled="${activePermit != null}" th:text="#{apply.submit}">Submit P1 Application</button>
+                <button type="submit" class="btn btn-primary btn-lg" th:disabled="${activePermit != null or #lists.isEmpty(windows)}" th:text="#{apply.submit}">Submit P1 Application</button>
             </form>
             <script>
                 (function () {

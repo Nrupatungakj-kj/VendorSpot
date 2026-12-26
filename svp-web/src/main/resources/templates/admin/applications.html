@@ -30,6 +30,12 @@
             <input type="number" name="seed" class="form-control" th:placeholder="#{admin.apps.seedPlaceholder}" placeholder="Optional Seed"/>
             <button type="submit" class="btn btn-primary" th:text="#{admin.apps.runDraw}">Execute P1 Draw</button>
         </form>
+        <form th:action="@{/admin/windows}" method="post" class="inline-form mt-1">
+            <input type="text" name="name" class="form-control" maxlength="80" placeholder="New window name" required/>
+            <input type="date" name="permitStart" class="form-control" required title="Permit Start Date"/>
+            <input type="date" name="permitEnd" class="form-control" required title="Permit End Date"/>
+            <button type="submit" class="btn btn-outline">Open New Allocation Window</button>
+        </form>
     </section>
 
     <div class="filter-tabs" th:if="${p1Statuses != null}">

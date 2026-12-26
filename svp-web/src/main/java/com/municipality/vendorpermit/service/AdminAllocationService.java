@@ -23,6 +23,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -40,6 +41,52 @@ public class AdminAllocationService {
     public record RejectionResult(long applicationId, long releasedPermitId, Optional<Long> promotedApplicationId) {}
 
     public record OverrideResult(long applicationId, long oldPermitId, long newPermitId, int newSlotId, Shift newShift) {}
+
+    /**
+     * Creates and opens a new allocation window in one JDBC transaction.
+     */
+    @PreAuthorize("hasRole('ADMIN')")
+    public int createOpenWindow(String name, LocalDate permitStart, LocalDate permitEnd, int adminId) throws SQLException {
+        String cleanName = (name == null) ? "" : name.trim();
+        if (cleanName.isEmpty() || cleanName.length() > 80) {
+            throw new BusinessRuleException("Window name must be between 1 and 80 characters.");
+        }
+        if (permitStart == null || permitEnd == null) {
+            throw new BusinessRuleException("Permit start date and end date are required.");
+        }
+        if (permitEnd.isBefore(permitStart)) {
+            throw new BusinessRuleException("Permit end date cannot be before start date.");
+        }
+
+        try (Connection c = Db.get()) {
+            c.setAutoCommit(false);
+            try {
+                int windowId;
+                try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT INTO allocation_window (name, status, permit_start, permit_end) VALUES (?, 'OPEN', ?, ?)",
+                        Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setString(1, cleanName);
+                    ps.setDate(2, Date.valueOf(permitStart));
+                    ps.setDate(3, Date.valueOf(permitEnd));
+                    ps.executeUpdate();
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        if (!keys.next()) {
+                            throw new SQLException("Failed to retrieve generated window_id.");
+                        }
+                        windowId = keys.getInt(1);
+                    }
+                }
+                AuditDao.log(c, "WINDOW", windowId, null, "OPEN", adminId, "Opened allocation window: " + cleanName);
+                c.commit();
+                return windowId;
+            } catch (SQLException | RuntimeException ex) {
+                rollbackQuietly(c, ex);
+                throw ex;
+            } finally {
+                c.setAutoCommit(true);
+            }
+        }
+    }
 
     /**
      * Delegates draw execution directly to P1 {@link DrawService#runDraw(int, Integer, Long)}.
